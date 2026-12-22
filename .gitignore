@@ -6,6 +6,7 @@
 !/*.md
 !/LICENSE
 !/Mistline.ico
+!/demo.png
 !/tests/
 !/tests/*.cs
 !/tests/*.csproj

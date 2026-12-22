@@ -1,12 +1,26 @@
-# Mistline for Codex · 山岚
+# 山岚 · Mistline for Codex
 
-**山岚 · Codex 账号管理器**
+Windows 11 上的 Codex 账号切换与额度查看工具。按姓名、邮箱或备注搜索，比较 5 小时和每周剩余额度，确认后手动切换账号。
 
-一个独立的 Windows 桌面工具，用于管理本人获准使用的 Codex 登录。搜索姓名、邮箱或备注，比较剩余额度，手动确认切换。第三方项目，与 OpenAI 无隶属关系。
+An unofficial Windows account switcher and quota viewer for Codex. Search saved accounts, compare remaining usage across both windows and confirm each switch. This independent project is not affiliated with OpenAI or other products named Mistline.
+
+![山岚演示模式中的双窗口额度、搜索和账号切换](demo.png)
+
+*演示界面使用虚构的姓名、邮箱和额度。*
+
+## 快速试用
+
+本仓库提供源代码。使用 Windows 11 x64 和 .NET 8 SDK，在项目根目录打开 PowerShell，运行以下命令即可用虚构账号体验界面。
+
+```powershell
+dotnet run --project Mistline.csproj -c Release -- --demo
+```
+
+正式使用前请阅读 [登录数据与恢复](SECURITY.md)。请只管理本人获准使用的账号。工具不代管密码，不自动切号，与 OpenAI 无隶属关系。
 
 ## 运行
 
-在 Windows 11 x64 上安装 .NET 8 Desktop Runtime。完整解压便携包后运行 Mistline.exe。工具不注册开机启动，不修改 Codex 的菜单。关闭窗口退出程序，点「收至托盘」后可单击托盘图标调回窗口。
+按下方[构建说明](#从源码构建)生成程序后，运行 `out\Mistline.exe`。在其他电脑上使用时，需要复制完整输出目录并安装 .NET 8 Desktop Runtime。工具不注册开机启动，不修改 Codex 的菜单。关闭窗口退出程序，点「收至托盘」后可单击托盘图标调回窗口。
 
 - 想先了解界面，可在首次打开时点「试用演示」，或运行 `Mistline.exe --demo`。演示仅使用内存中的虚构账号。
 - 运行 `Mistline.exe --check` 可离屏加载演示窗口。退出码 0 表示窗口及六个模拟账号行已加载，此检查不读取实际登录。
@@ -22,7 +36,7 @@
 
 每次切换仅更新默认登录文件。本地项目、设置及历史仍可能共享。需要隔离的个人与组织账号应使用独立 Windows 用户。请遵守服务和所在组织的使用规则，不要共享登录或绕过使用限制。
 
-登录存储、失败恢复和风险见 [SECURITY.md](SECURITY.md)。本版本为本地验证版本，尚未签名。发布前应在隔离 Windows 用户下完成双账号真机验收。
+当前为 0.1.1 预览版。已在 Windows 上验证额度读取、模拟切换和写入失败后的回滚。尚未完成真实账号之间的切换与恢复验收。自行编译的程序默认未签名。
 
 ## 从源码构建
 
@@ -39,6 +53,10 @@ dotnet publish Mistline.csproj -c Release --self-contained false -o out
 
 ## 设计与来源
 
-项目受到 [CodexSwitch](https://github.com/heekkll/CodexSwitch) 的启发，由独立项目 Mistline for Codex 实现和维护。
+项目受到 [CodexSwitch](https://github.com/heekkll/CodexSwitch) 的启发，独立开发和维护。
 
 使用 C#、WPF 及 Windows 当前用户数据保护功能。界面中的山景、标记和图形由本项目的矢量路径绘制。代码以公开的 [Codex App Server 协议](https://developers.openai.com/codex/app-server/) 和 [登录存储说明](https://developers.openai.com/codex/auth/) 为接口依据。项目从空仓库独立实现，未引入其他切换器的源码、图标、构建脚本或安装包。CLI 由用户自行安装，不随本项目分发。
+
+## 许可证
+
+项目以 [MIT License](LICENSE) 发布。提交问题时请使用演示数据，勿上传登录文件、账号库、真实账号截图或授权链接。
