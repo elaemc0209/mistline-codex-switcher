@@ -305,9 +305,6 @@ internal static class Checks {
         app.Run(main);
     }
     static void DesktopFlow(string path){
-        Test(!Client.IsExit("退出登录","Ctrl+Q") && !Client.IsExit("Close","Ctrl+Q") &&
-            !Client.IsExit("退出 Codex","Ctrl+W") && Client.IsExit("Quit ChatGPT","Ctrl+Q") &&
-            Client.IsExit("退出 ChatGPT Ctrl+Q",""),"only exact quit and shortcut");
         var main=new Instance(111,1);
         var helper=new Instance(222,2);
         var plan=Client.Classify([new(main,1,true,false,false),new(new(112,3),111,true,false,true),
@@ -350,8 +347,8 @@ internal static class Checks {
             while(Client.Locate(child.Id)==null && elapsed.Elapsed.TotalSeconds<8)Thread.Sleep(120);
             var doc=Client.Locate(child.Id);
             Test(doc!=null && doc.Value.Window.Current.Name=="Sample workspace","select work window despite overlay");
-            Client.ExitAction(child.Id).Invoke();
-            Test(child.WaitForExit(4500) && child.ExitCode==0,"quit fixture via UI Automation");
+            Client.SilentExit(child.Id);
+            Test(child.WaitForExit(4500) && child.ExitCode==0,"quit fixture via hidden PowerShell");
         } finally {if(!child.HasExited)child.Kill();}
     }
 

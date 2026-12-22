@@ -1,7 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Automation;
-using System.Text.RegularExpressions;
 
 namespace Mistline;
 
@@ -93,31 +92,42 @@ internal static class Client {
         }
         return null;
     }
-    internal static bool IsExit(string title,string key) {
-        const string chord=@"(?:Ctrl|Control)\s*\+\s*Q";
-        const string action=@"^(?:退出|結束|Quit|Exit)\s*(?:ChatGPT|Codex)?";
-        const RegexOptions opts=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
-        return Regex.IsMatch(title.Trim(),action+@"\s*(?:"+chord+@"|\("+chord+@"\))$",opts) ||
-            Regex.IsMatch(title.Trim(),action+"$",opts) && Regex.IsMatch(key.Trim(),"^"+chord+"$",opts);
-    }
-    internal static InvokePattern ExitAction(int pid) {
-        var doc=Locate(pid)??throw new Notice("请恢复 Codex 工作窗口，确认文件菜单和账号按钮可见，再试一次。");
-        if(!doc.Menu.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out var obj))
-            throw new Notice("无法展开 Codex 文件菜单。");
-        var menu=(ExpandCollapsePattern)obj;
-        menu.Expand();
-        var clock=Stopwatch.StartNew();
-        while(clock.ElapsedMilliseconds<2500) {
-            foreach(AutomationElement row in doc.Window.FindAll(TreeScope.Descendants,
-                new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.MenuItem))){
-                var item=row.Current;
-                if(item.ProcessId==pid && item.IsEnabled && !item.IsOffscreen && IsExit(item.Name,item.AcceleratorKey)
-                    && row.TryGetCurrentPattern(InvokePattern.Pattern,out var action))return (InvokePattern)action;
+    // 退出改由隐藏的 PowerShell 完成：不经过 UI 自动化，不受窗口最小化或菜单展开状态影响。
+    // 先向该进程的所有顶层窗口投递 WM_CLOSE，让客户端正常保存状态；超时仍未退出再结束该进程树。
+    internal static void SilentExit(int pid) {
+        string taskkill=Path.Combine(Environment.SystemDirectory,"taskkill.exe");
+        string script=$$"""
+            $ErrorActionPreference='Stop'
+            Add-Type -TypeDefinition @'
+            using System;
+            using System.Runtime.InteropServices;
+            public static class MistlineQuietClose {
+                delegate bool EnumProc(IntPtr h, IntPtr l);
+                [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
+                [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+                [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+                public static void Send(uint target) {
+                    EnumWindows((h, l) => {
+                        uint p; GetWindowThreadProcessId(h, out p);
+                        if (p == target) PostMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero);
+                        return true;
+                    }, IntPtr.Zero);
+                }
             }
-            Thread.Sleep(60);
-        }
-        menu.Collapse();
-        throw new Notice("未识别官方退出命令，未发送按键。请手动退出 Codex 后重试。");
+            '@
+            [MistlineQuietClose]::Send({{pid}})
+            $p=Get-Process -Id {{pid}} -ErrorAction SilentlyContinue
+            if($p -and -not $p.WaitForExit(3000)){ & '{{taskkill}}' /PID {{pid}} /T /F | Out-Null }
+            """;
+        var info=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe")) {
+            UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden
+        };
+        info.ArgumentList.Add("-NoProfile");
+        info.ArgumentList.Add("-NonInteractive");
+        info.ArgumentList.Add("-EncodedCommand");
+        info.ArgumentList.Add(Convert.ToBase64String(Encoding.Unicode.GetBytes(script)));
+        using var shell=Process.Start(info)!;
+        if(!shell.WaitForExit(20000)){try{shell.Kill();}catch{}throw new Notice("退出请求超时，未更换登录。");}
     }
 
     public static void ExitHelper(Instance helper){
@@ -131,13 +141,9 @@ internal static class Client {
     }
     public static void Exit(Instance app) {
         using var p=Exact(app);
-        var action=Task.Run(()=>ExitAction(app.Id)).WaitAsync(TimeSpan.FromSeconds(8)).GetAwaiter().GetResult();
         if(p.HasExited || !Packaged(p))throw new Notice("客户端已变化，未请求退出。");
-        try {action.Invoke();}
-        catch(Exception e) when(e is COMException or ElementNotAvailableException) {
-            if(!p.WaitForExit(2500))throw;
-        }
-        if(!p.WaitForExit(45000))throw new Notice("客户端尚未退出，请检查保存或退出确认。未更换登录。");
+        SilentExit(app.Id);
+        if(!p.WaitForExit(45000))throw new Notice("客户端尚未退出，未更换登录。");
         var clock=Stopwatch.StartNew();
         while(Occupied()) {
             if(clock.Elapsed.TotalSeconds>15)throw new Notice("后台进程仍在运行，未更换登录。");
