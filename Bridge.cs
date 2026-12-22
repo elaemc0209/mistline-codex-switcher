@@ -23,7 +23,7 @@ internal sealed class Bridge : IDisposable {
         catch {try{test.Kill();}catch{} throw new Notice("验证 CLI 签名超时");}
         if(test.ExitCode!=0) throw new Notice("官方 CLI 签名未通过验证");
     }
-    Bridge(string file,string home,CancellationToken token) {
+    Bridge(string file,string home,CancellationToken token,ProxySettings proxy) {
         cancel=token;
         var info=new ProcessStartInfo(file) {
             WorkingDirectory=home,UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,
@@ -35,15 +35,16 @@ internal sealed class Bridge : IDisposable {
             if(key.StartsWith("OPENAI_",StringComparison.OrdinalIgnoreCase)||key.StartsWith("CODEX_",StringComparison.OrdinalIgnoreCase))
                 info.Environment.Remove(key);
         info.Environment["CODEX_HOME"]=home;
+        proxy.Apply(info);
         process=Process.Start(info)!;
         process.BeginErrorReadLine();
     }
-    public static async Task<Bridge> Open(string home,CancellationToken token) {
+    public static async Task<Bridge> Open(string home,CancellationToken token,ProxySettings proxy) {
         if(!File.Exists(Cli)) throw new Notice("找不到官方 Codex CLI，请更新 Windows 桌面版并安装官方命令行工具。");
         using var locked=File.Open(Cli,FileMode.Open,FileAccess.Read,FileShare.Read);
         await Verify(Cli);
         token.ThrowIfCancellationRequested();
-        var session=new Bridge(Cli,home,token);
+        var session=new Bridge(Cli,home,token,proxy);
         try {
             var hello=await session.Call("initialize",new{clientInfo=new{name="mistline",title=Program.Product,version=typeof(Bridge).Assembly.GetName().Version!.ToString(3)}});
             if(!string.Equals(Path.GetFullPath(hello.GetProperty("codexHome").GetString()!),Path.GetFullPath(home),StringComparison.OrdinalIgnoreCase))
@@ -68,9 +69,22 @@ internal sealed class Bridge : IDisposable {
         while(true) {
             var msg=await Receive();
             if(!msg.TryGetProperty("id",out var n)||n.ValueKind!=JsonValueKind.Number||n.GetInt32()!=id) continue;
-            if(msg.TryGetProperty("error",out _)) throw new Notice(method=="account/rateLimits/read"?"额度暂不可用":"官方服务未完成请求");
+            if(msg.TryGetProperty("error",out var error)) throw new Notice(Failure(method,error));
             return msg.GetProperty("result");
         }
+    }
+    internal static string Failure(string method,JsonElement error) {
+        // Never display CLI response bodies, URLs or tokens.
+        string message=error.ValueKind==JsonValueKind.Object && error.TryGetProperty("message",out var m)
+            && m.ValueKind==JsonValueKind.String ? m.GetString()!.ToLowerInvariant() : "";
+        bool Has(params string[] terms)=>terms.Any(message.Contains);
+        if(Has("407 proxy","proxy authentication"))return "代理需要认证";
+        if(Has("401 unauthorized","status 401","status: 401","invalid_grant","refresh_token_reused","refresh token has","please log in again","not logged in"))return "需重新登录";
+        if(Has("403 forbidden","status 403","status: 403"))return "访问受限 (403)";
+        if(Has("429 too many","status 429","status: 429"))return "请求过频 (429)";
+        if(Has("timed out","timeout"))return "网络超时";
+        if(Has("proxy","error sending request","connection refused","connect error","dns error"))return "请检查网络或代理";
+        return method=="account/rateLimits/read"?"额度暂不可用":"官方服务未完成请求";
     }
     internal static bool Allowed(string link) =>
         Uri.TryCreate(link,UriKind.Absolute,out var uri) && uri.Scheme=="https" &&

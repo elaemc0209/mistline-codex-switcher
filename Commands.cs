@@ -13,10 +13,12 @@ public partial class Desk {
         _=>"请求失败，请检查 Codex 版本和本地登录状态。"
     };
     void Dismiss() {
+        ProxyPanel.Visibility=Visibility.Collapsed;
         Shade.Visibility=Visibility.Collapsed;Page.IsEnabled=true;escape=null;Actions.Children.Clear();
         Edit.Clear();Search.Focus();
     }
     void Dialog(string title,string body,string accept,Action action,string? extra=null,Action? other=null,bool input=false) {
+        ProxyPanel.Visibility=Visibility.Collapsed;
         Page.IsEnabled=false;Shade.Visibility=Visibility.Visible;
         Heading.Text=title;Detail.Text=body;DetailScroll.ScrollToTop();EditBox.Visibility=input?Visibility.Visible:Visibility.Collapsed;
         Actions.Children.Clear();
@@ -32,6 +34,48 @@ public partial class Desk {
         if(extra!=null)Choice(extra,other!,false);
         Choice(accept,action,true);
         if(input)Edit.Focus();else ((Button)Actions.Children[0]).Focus();
+    }
+    void EditProxy() {
+        Dialog("代理设置","自动模式沿用官方 CLI 的网络设置。手动模式仅影响山岚的额度刷新和登录请求，请使用可信代理。","保存",SaveProxy,"测试连接",TestProxy);
+        ProxyPanel.Visibility=Visibility.Visible;
+        var saved=proxy??ProxySettings.Automatic;
+        AutoProxy.IsChecked=!saved.Manual;
+        ManualProxy.IsChecked=saved.Manual;
+        Endpoint.Items.Clear();
+        foreach(var address in saved.Endpoints)Endpoint.Items.Add(address);
+        Endpoint.Text=saved.Endpoints.FirstOrDefault()??"";
+        ProxyHint.Text=demo?"演示模式不联网，也不会写入本机设置。":"保存后下次请求生效。可从下拉列表选择最近 10 个地址。";
+        ((Button)Actions.Children[1]).SetBinding(IsEnabledProperty,new System.Windows.Data.Binding("IsChecked"){Source=ManualProxy});
+    }
+    void RemoveEndpoint() {
+        if(!Endpoint.Items.Contains(Endpoint.Text)){ProxyHint.Text="请从下拉列表选择要移除的地址。";return;}
+        Endpoint.Items.Remove(Endpoint.Text);
+        Endpoint.Text=Endpoint.Items.Count>0?(string)Endpoint.Items[0]:"";
+        if(Endpoint.Items.Count==0)AutoProxy.IsChecked=true;
+        ProxyHint.Text="保存后移除该地址。";
+    }
+    ProxySettings Draft()=>ProxySettings.Create(ManualProxy.IsChecked==true,Endpoint.Text,Endpoint.Items.Cast<string>());
+    void SaveProxy() {
+        try {
+            var updated=Draft();
+            if(!demo)updated.Save(Desktop.Root);
+            proxy=updated;
+            Dismiss();Draw();Tell(demo?"已模拟保存代理设置":"代理设置已保存，下次刷新或登录时生效。");
+        } catch(Notice e){ProxyHint.Text=e.Message;}
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException){ProxyHint.Text="无法保存代理设置，请检查目录写入权限。";}
+    }
+    async void TestProxy() {
+        if(demo){ProxyHint.Text="演示模式不会发起网络请求。";return;}
+        using var stop=pending=new CancellationTokenSource();
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(stop.Token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(12));
+        working=true;
+        ProxyPanel.IsEnabled=false;Actions.IsEnabled=false;
+        ProxyHint.Text="正在通过代理连接 ChatGPT…   Esc 取消";
+        try {ProxyHint.Text=await ProxySettings.Test(Endpoint.Text,timeout.Token);}
+        catch(OperationCanceledException){ProxyHint.Text=stop.IsCancellationRequested?"已取消连接测试。":"连接超时，请检查代理和网络。";}
+        catch(Exception e){ProxyHint.Text=Friendly(e);}
+        finally {working=false;pending=null;ProxyPanel.IsEnabled=true;Actions.IsEnabled=true;}
     }
     void Error(Exception e) {
         Tell(Friendly(e));
@@ -75,7 +119,7 @@ public partial class Desk {
         Actions.Children.Clear();Actions.Children.Add(Btn("取消",()=>stop.Cancel()));
         try {
             using var scratch=new Scratch();
-            using(var client=await Bridge.Open(scratch.Home,stop.Token)){
+            using(var client=await Bridge.Open(scratch.Home,stop.Token,Network)){
                 await client.Login(url=>{
                     void OpenWeb()=>Process.Start(new ProcessStartInfo(url){UseShellExecute=true});
                     void Copy(){
@@ -169,7 +213,7 @@ public partial class Desk {
         var file=live?Desktop.Active:sandbox!.FileName;
         if(!live)File.WriteAllBytes(file,p.Login);
         try {
-            using var bridge=await Bridge.Open(live?Desktop.Home:sandbox!.Home,stop);
+            using var bridge=await Bridge.Open(live?Desktop.Home:sandbox!.Home,stop,Network);
             p.Plan=await bridge.Check(p.User);
             var data=await bridge.Call("account/rateLimits/read");
             var limits=Limits.Parse(data);
@@ -185,6 +229,7 @@ public partial class Desk {
     async void RefreshAll(Profile? only) {
         if(working||db.Items.Count==0)return;
         if(demo) {Tell("模拟额度已更新");return;}
+        if(proxy==null){Tell("请先修正代理设置，再刷新额度。");return;}
         using var lease=new EventWaitHandle(false,EventResetMode.ManualReset,Exclusive,out bool first);
         if(!first){Tell("正在切换账号，本轮暂停刷新。");return;}
         Identify();
@@ -208,7 +253,7 @@ public partial class Desk {
                     timeout.CancelAfter(TimeSpan.FromSeconds(75));
                     await ReadOne(p,timeout.Token);
                 } catch(Exception ex) {
-                    fail++;p.Problem=ex is OperationCanceledException?"未更新":Friendly(ex);
+                    fail++;p.Problem=ex is OperationCanceledException?(stop.IsCancellationRequested?"未更新":"查询超时"):Friendly(ex);
                 } finally {
                     retry[p.User.Key]=DateTimeOffset.UtcNow.AddSeconds(15);
                     pool.Release();

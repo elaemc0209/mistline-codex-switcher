@@ -108,6 +108,7 @@
     <DockPanel Margin="28,0">
      <Button Name="Tray" DockPanel.Dock="Right" Background="Transparent" BorderThickness="0" Content="收至托盘" Padding="10,0" FontSize="13"/>
      <Button Name="Help" DockPanel.Dock="Right" Background="Transparent" BorderThickness="0" Content="使用说明" Padding="12,0" FontSize="13"/>
+     <Button Name="ProxyButton" DockPanel.Dock="Right" Background="Transparent" BorderThickness="0" Padding="12,0" FontSize="13" AutomationProperties.Name="代理设置"/>
      <TextBlock Name="Status" VerticalAlignment="Center" FontSize="13" Foreground="#42645E" TextTrimming="CharacterEllipsis"/>
     </DockPanel>
    </Border>
@@ -122,6 +123,20 @@
      <Border Name="EditBox" BorderBrush="#99B5AC" BorderThickness="1" Height="40" CornerRadius="6" Margin="0,0,0,18">
       <TextBox Name="Edit" MaxLength="32" Margin="10,0" AutomationProperties.Name="备注"/>
      </Border>
+     <StackPanel Name="ProxyPanel" Visibility="Collapsed">
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+       <RadioButton Name="AutoProxy" GroupName="Route" Content="自动选择" Foreground="#194943" Margin="0,0,24,0"/>
+       <RadioButton Name="ManualProxy" GroupName="Route" Content="手动指定" Foreground="#194943"/>
+      </StackPanel>
+      <StackPanel Name="ProxyEditor" IsEnabled="{Binding IsChecked, ElementName=ManualProxy}">
+       <DockPanel>
+        <Button Name="RemoveProxy" DockPanel.Dock="Right" Content="移除" Margin="8,0,0,0" ToolTip="从常用列表移除所选地址，保存后生效"/>
+        <ComboBox Name="Endpoint" IsEditable="True" IsTextSearchEnabled="False" VerticalContentAlignment="Center" Padding="9,0" AutomationProperties.Name="代理地址或端口" BorderBrush="#99B5AC"/>
+       </DockPanel>
+       <TextBlock Text="HTTP 或混合端口，例如 7897 或 127.0.0.1:7897" FontSize="13" Foreground="#526B65" Margin="0,7,0,0"/>
+      </StackPanel>
+      <TextBlock Name="ProxyHint" TextWrapping="Wrap" Foreground="#145B50" Margin="0,14,0,18" LineHeight="21" MinHeight="42"/>
+     </StackPanel>
      <StackPanel Name="Actions" Orientation="Horizontal" HorizontalAlignment="Right"/>
     </StackPanel>
    </Border>

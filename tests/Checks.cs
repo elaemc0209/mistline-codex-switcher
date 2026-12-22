@@ -94,10 +94,35 @@ internal static class Checks {
         Test(Profile.Select(store.Items,"",2,false,one.User.Key).First()==one,"current pinned");
         Test(!Bridge.Allowed("https://auth.openai.com.example.org/")&&!Bridge.Allowed("file:///test")&&Bridge.Allowed("https://auth.openai.com/oauth/authorize"),"login URL validation");
     }
+    static void Proxies(string root) {
+        var start=new ProcessStartInfo();
+        start.Environment["https_proxy"]="http://old:8888";
+        start.Environment["NO_PROXY"]="*";
+        ProxySettings.Load(root).Apply(start);
+        Test(start.Environment["HTTPS_PROXY"]=="http://old:8888" && start.Environment["NO_PROXY"]=="*","default inherits CLI environment");
+        foreach(var invalid in new[]{"","0","65536","http://localhost","user:pass@localhost:1234","socks5://localhost:9999","http://x:8080/?token=abc","1234\nother","http://host:443/log"})
+            Rejected(()=>ProxySettings.Normalize(invalid),"reject invalid proxy");
+        Test(ProxySettings.Normalize("[::1]:8080")=="http://[::1]:8080" && ProxySettings.Normalize("https://PROXY:443/")=="https://proxy:443","IPv6 and explicit default ports");
+        var chosen=ProxySettings.Create(true," 7897 ",["127.0.0.1:7897","localhost:8888"]);
+        chosen.Save(root);
+        var loaded=ProxySettings.Load(root);
+        Test(loaded.Selected=="http://127.0.0.1:7897" && loaded.Endpoints.Length==2,"persist selection and deduplicate");
+        loaded.Apply(start);
+        Test(new[]{"http_proxy","https_proxy","all_proxy"}.All(k=>start.Environment[k]==loaded.Selected) &&
+            start.Environment["no_proxy"]=="localhost,127.0.0.1,::1","manual route overrides per-process proxy and bypass list");
+        ProxySettings.Create(false,"",loaded.Endpoints).Save(root);
+        Test(ProxySettings.Load(root) is {Selected:null,Endpoints.Length:2},"automatic retains manual choices");
+        File.WriteAllText(Path.Combine(root,"proxy.json"),"""{"Manual":true,"Endpoints":["bad"]}""");
+        Rejected(()=>ProxySettings.Load(root),"revalidate saved settings");
+        string Failure(string message)=>Bridge.Failure("account/rateLimits/read",JsonSerializer.SerializeToElement(new{message}));
+        Test(Failure("status 401: secret")=="需重新登录" && Failure("error sending request for url (secret)")=="请检查网络或代理" &&
+             Failure("secret")=="额度暂不可用","safe network and auth errors");
+        Test(Failure("operation timed out")=="网络超时" && Failure("request timeout: secret")=="网络超时","network timeout diagnosis");
+    }
     static async Task Probe(string home) {
         Directory.CreateDirectory(home);
         using var stop=new CancellationTokenSource(TimeSpan.FromSeconds(40));
-        using var client=await Bridge.Open(home,stop.Token);
+        using var client=await Bridge.Open(home,stop.Token,ProxySettings.Automatic);
         var result=await client.Call("account/read",new{refreshToken=false});
         Test(result.GetProperty("account").ValueKind==JsonValueKind.Null,"signed CLI empty home handshake");
         var login=await client.Call("account/login/start",new{type="chatgpt"});
@@ -138,6 +163,22 @@ internal static class Checks {
         Test(Find<Button>(w,"Sort").Content.ToString()=="每周剩余 ↑","header toggle");
         Press(Find<Button>(w,"FiveSort"));
         w.Width=850;w.Height=560;Render(w,output==null?null:output+".small.png");
+        var proxy=Find<Button>(w,"ProxyButton");
+        var actions=Find<StackPanel>(w,"Actions");
+        var manual=Find<RadioButton>(w,"ManualProxy");
+        var endpoint=Find<ComboBox>(w,"Endpoint");
+        Press(proxy);
+        Test(manual.IsChecked==false && !endpoint.IsEnabled,"automatic by default");
+        manual.IsChecked=true;endpoint.Text="65536";Press((Button)actions.Children[2]);
+        Test(endpoint.IsEnabled && Find<TextBlock>(w,"ProxyHint").Text.Contains("65535"),"invalid port stays editable");
+        endpoint.Text="7897";Press((Button)actions.Children[2]);Press(proxy);
+        Render(w,output==null?null:output+".proxy.png");
+        Test(manual.IsChecked==true && endpoint.Text=="http://127.0.0.1:7897" && endpoint.Items.Count==1,"manual port retained in demo");
+        Press(Find<Button>(w,"RemoveProxy"));Press((Button)actions.Children[0]);Press(proxy);
+        Test(endpoint.Items.Count==1 && manual.IsChecked==true,"cancel discards deletion");
+        Press(Find<Button>(w,"RemoveProxy"));Press((Button)actions.Children[2]);Press(proxy);
+        Test(endpoint.Items.Count==0 && manual.IsChecked==false,"remove last proxy and restore automatic");
+        Press((Button)actions.Children[0]);
         void Switch(){
             var grid=(Grid)((Border)rows.Children[1]).Child;
             var bar=(StackPanel)grid.Children[3];Press((Button)bar.Children[1]);
@@ -240,6 +281,7 @@ internal static class Checks {
         try {
             Names(folder);
             Storage(folder);
+            Proxies(folder);
             DesktopFlow(folder);
             if(args.Contains("--probe"))Probe(Path.Combine(folder,"blank")).GetAwaiter().GetResult();
             Ui(args.FirstOrDefault(a=>a.EndsWith(".png")));

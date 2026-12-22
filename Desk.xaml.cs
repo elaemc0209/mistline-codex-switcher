@@ -20,6 +20,8 @@ public partial class Desk : Window {
     CancellationTokenSource? pending;
     DateTimeOffset next=DateTimeOffset.UtcNow.AddMinutes(5);
     readonly Dictionary<string,DateTimeOffset> retry=new();
+    ProxySettings? proxy=ProxySettings.Automatic;
+    ProxySettings Network=>proxy??throw new Notice("请先修正代理设置");
 
     public Desk(bool preview) {
         InitializeComponent();
@@ -29,6 +31,8 @@ public partial class Desk : Window {
         else {
             Scratch.Clean();
             db.Load();
+            try {proxy=ProxySettings.Load(Desktop.Root);}
+            catch(Exception e) when(e is Notice or IOException or JsonException or UnauthorizedAccessException) {proxy=null;}
             Identify();
             DemoTag.Visibility=Visibility.Collapsed;
         }
@@ -40,6 +44,11 @@ public partial class Desk : Window {
               (ascending?"改为从高到低":"改为从低到高",()=>Order(column)));
         Add.Click+=(_,_)=>Menu(Add,("关联当前 Codex 账号",Connect),("登录另一个账号",SignIn));
         Sync.Click+=(_,_)=>RefreshAll(null);
+        ProxyButton.Click+=(_,_)=>EditProxy();
+        RemoveProxy.Click+=(_,_)=>RemoveEndpoint();
+        Endpoint.AddHandler(TextBox.TextChangedEvent,new TextChangedEventHandler((_,_)=>{
+            if(ProxyPanel.IsVisible&&!working)ProxyHint.Text="保存后下次请求生效。";
+        }));
         Link.Click+=(_,_)=>{if(db.Items.Count>0) Search.Clear();else Connect();};
         Explore.Click+=(_,_)=>{if(demo) Sample(); else Process.Start(new ProcessStartInfo(Environment.ProcessPath!,"--demo"){UseShellExecute=false});Draw();};
         Tray.Click+=(_,_)=>MinimizeToTray();
@@ -58,7 +67,7 @@ public partial class Desk : Window {
             if(!demo && db.Items.Count>0 && DateTimeOffset.UtcNow>=next)RefreshAll(null);
         };
         Loaded+=(_,_)=>timer.Start();
-        Tell(demo?"演示模式 · 仅使用虚构数据，所有操作均为模拟":"本机存储   ·   Windows 用户加密");
+        Tell(demo?"演示模式 · 仅使用虚构数据，所有操作均为模拟":proxy==null?"代理配置无法读取，请重新设置":"本机存储   ·   Windows 用户加密");
         Draw();
     }
     void Sample() {
@@ -134,6 +143,9 @@ public partial class Desk : Window {
         foreach(var p in data) Rows.Children.Add(Row(p));
         bool empty=db.Items.Count==0;
         Sync.IsEnabled=!empty&&!working;Sort.IsEnabled=!empty;Add.IsEnabled=!working;
+        ProxyButton.IsEnabled=!working;
+        ProxyButton.Content=proxy==null?"代理 · 待修正":proxy.Selected is string endpoint?$"代理 · {new Uri(endpoint).Port}":"代理 · 自动";
+        ProxyButton.ToolTip=proxy?.Selected??"代理设置";
         Head.Visibility=empty?Visibility.Hidden:Visibility.Visible;
         Scroll.Visibility=data.Length>0?Visibility.Visible:Visibility.Hidden;
         Empty.Visibility=data.Length==0?Visibility.Visible:Visibility.Collapsed;
