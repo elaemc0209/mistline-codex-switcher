@@ -5,6 +5,8 @@ internal static class Program {
     internal const string Product="Mistline for Codex";
     [STAThread]
     static int Main(string[] args) {
+        if(args.Length>0 && args[0] is "--quota" or "--review-switch")
+            return LocalInterface.Run(args).GetAwaiter().GetResult();
         bool check=args.SequenceEqual(new[]{"--check"});
         bool demo=check||args.SequenceEqual(new[]{"--demo"});
         using var guard=new Mutex(true,@"Local\Mistline_5f329974"+(check?"_Check":demo?"_Demo":""),out var first);
@@ -12,6 +14,11 @@ internal static class Program {
         try {
             var app=new Application();
             var window=new Desk(demo);
+            using var stop=new CancellationTokenSource();
+            if(!demo) {
+                window.Loaded+=(_,_)=>_ = LocalInterface.Listen(window,stop.Token);
+                window.Closed+=(_,_)=>stop.Cancel();
+            }
             if(check) {
                 window.ShowInTaskbar=false;
                 window.ShowActivated=false;
