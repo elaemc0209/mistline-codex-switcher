@@ -1,0 +1,11 @@
+*
+!/.gitignore
+!/*.cs
+!/*.csproj
+!/*.xaml
+!/*.md
+!/LICENSE
+!/Mistline.ico
+!/tests/
+!/tests/*.cs
+!/tests/*.csproj

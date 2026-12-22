@@ -1,0 +1,128 @@
+<Window x:Class="Mistline.Desk" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="山岚   ·   Mistline" Width="1000" Height="736" MinWidth="850" MinHeight="560" WindowStartupLocation="CenterScreen"
+ FontFamily="Segoe UI, Microsoft YaHei UI" Foreground="#163C39" Background="#FAFBF8" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="White"/><Setter Property="Foreground" Value="#194943"/>
+   <Setter Property="BorderBrush" Value="#D6E1DD"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Height" Value="36"/><Setter Property="Padding" Value="15,0"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template"><Setter.Value>
+    <ControlTemplate TargetType="Button">
+     <Border x:Name="edge" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="edge" Property="Background" Value="#D5EDE3"/><Setter Property="Foreground" Value="#173C34"/></Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="edge" Property="BorderBrush" Value="#CB7633"/><Setter TargetName="edge" Property="BorderThickness" Value="2"/></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter TargetName="edge" Property="Opacity" Value=".68"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="edge" Property="Opacity" Value=".5"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value></Setter>
+  </Style>
+  <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="#145B50"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <Style TargetType="TextBox"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Foreground" Value="#163C39"/></Style>
+ </Window.Resources>
+ <Grid x:Name="Root" Background="#F6F8F5">
+  <Grid x:Name="Page">
+   <Grid.RowDefinitions><RowDefinition Height="132"/><RowDefinition Height="78"/><RowDefinition Height="36"/><RowDefinition/><RowDefinition Height="44"/></Grid.RowDefinitions>
+   <Grid Background="#E8F2EA" ClipToBounds="True">
+    <Viewbox Stretch="Fill" IsHitTestVisible="False">
+     <Canvas Width="1000" Height="132" ClipToBounds="True">
+      <Path Data="M0,0 H1000 V132 H0 Z">
+       <Path.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0.1"><GradientStop Color="#E8F3E9" Offset="0"/><GradientStop Color="#FFF1D9" Offset=".72"/><GradientStop Color="#F6E6CA" Offset="1"/></LinearGradientBrush></Path.Fill>
+      </Path>
+      <Ellipse Width="78" Height="78" Canvas.Left="676" Canvas.Top="18" Fill="#EE9556"/>
+      <Path Fill="#C3DACC" Data="M284,132 Q372,114 438,91 L504,77 544,87 598,66 621,65 664,47 731,75 776,61 815,70 913,25 1000,43 V132Z"/>
+      <Path Fill="#94C1B2" Data="M383,132 L493,108 570,85 614,96 654,87 698,78 789,91 823,85 937,52 1000,59 V132Z"/>
+      <Path Fill="#589D90" Data="M441,132 L526,114 575,110 620,100 714,112 772,90 824,79 879,47 917,62 1000,43 V132Z"/>
+      <Path Fill="#28766E" Data="M491,132 Q579,122 644,107 L675,110 713,105 781,115 841,96 874,98 931,74 972,67 1000,53 V132Z"/>
+      <Path Fill="#134D4B" Data="M733,132 L835,114 883,110 908,97 938,91 969,79 1000,75 V132Z"/>
+      <Path Stroke="#376E63" StrokeThickness="1.6" Data="M570,42 Q577,40 582,46 Q585,39 592,38 M613,29 Q617,28 621,31 Q622,27 627,26 M550,55 Q554,54 558,57 Q558,53 563,52"/>
+      <Path Stroke="#F9F4DC" StrokeThickness="1" Opacity=".8" Data="M461,104 H573 M489,108 H530 M678,88 H790 M704,91 H746 M814,73 H897"/>
+     </Canvas>
+    </Viewbox>
+    <StackPanel Margin="32,22,10,0" HorizontalAlignment="Left">
+     <StackPanel Orientation="Horizontal">
+      <Path Fill="#145B50" Data="M0,17 L10,1 15,9 19,4 28,17 20,17 15,12 10,17Z" VerticalAlignment="Center"/>
+      <TextBlock FontSize="17" FontWeight="SemiBold" Text="  Mistline   山岚" />
+      <TextBlock Name="DemoTag" Text="   /   演示" Foreground="#9A5321" VerticalAlignment="Center"/>
+     </StackPanel>
+     <TextBlock Text="账号与额度" FontSize="27" FontWeight="SemiBold" Margin="0,8,0,3"/>
+     <TextBlock Name="Summary" FontSize="13" Foreground="#44635C"/>
+    </StackPanel>
+   </Grid>
+   <Grid Grid.Row="1" Margin="28,0">
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <Border Height="38" CornerRadius="9" BorderBrush="#CFDED8" BorderThickness="1" Background="White" Margin="0,0,16,0">
+     <Grid Margin="12,0">
+      <Path Stroke="#59776F" StrokeThickness="1.6" HorizontalAlignment="Left" VerticalAlignment="Center" Data="M13,7 A6,6 0 1 1 1,7 A6,6 0 1 1 13,7 M11,11 L16,16"/>
+      <TextBlock Name="Hint" Text="搜索邮箱、备注或工作区" Foreground="#647C74" VerticalAlignment="Center" Margin="27,0,0,0" IsHitTestVisible="False"/>
+      <TextBox Name="Search" Margin="24,0,48,0" AutomationProperties.Name="搜索账号" MaxLength="256"/>
+      <Button Name="Clear" Content="Ctrl F" BorderThickness="0" FontSize="12" Height="28" Foreground="#536F68" Padding="6,0" HorizontalAlignment="Right" ToolTip="清空搜索"/>
+     </Grid>
+    </Border>
+    <StackPanel Grid.Column="1" Orientation="Horizontal">
+     <Button Name="Sort" Margin="0,0,10,0" Content="综合剩余 ↓" ToolTip="综合值取两种剩余比例的较小值。当前账号置顶。"/>
+     <Button Name="Sync" Content="刷新全部" Margin="0,0,10,0" ToolTip="刷新剩余额度 (F5)"/>
+     <Button Name="Add" Style="{StaticResource Primary}" Content="＋  添加账号"/>
+    </StackPanel>
+   </Grid>
+   <Grid Name="Head" Grid.Row="2" Margin="28,0,45,0" TextBlock.Foreground="#536963" TextBlock.FontSize="13">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="166"/></Grid.ColumnDefinitions>
+    <TextBlock Name="Total" Margin="16,0" VerticalAlignment="Center"/>
+    <Button Name="FiveSort" Content="5 小时剩余" Grid.Column="1" HorizontalAlignment="Left" Background="Transparent" Padding="0" BorderThickness="0" ToolTip="按 5 小时剩余比例排序，再点一次反向"/>
+    <Button Name="WeekSort" Content="每周剩余" Grid.Column="2" HorizontalAlignment="Left" Background="Transparent" Padding="0" BorderThickness="0" ToolTip="按每周剩余比例排序，再点一次反向"/>
+    <TextBlock Text="操作" Grid.Column="3" HorizontalAlignment="Right" Margin="0,0,28,0" VerticalAlignment="Center"/>
+   </Grid>
+   <Grid Grid.Row="3">
+    <ScrollViewer Name="Scroll" Margin="28,0" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled">
+     <ScrollViewer.Resources>
+      <Style TargetType="ScrollBar">
+       <Setter Property="Width" Value="17"/>
+       <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="ScrollBar">
+         <Track Name="PART_Track" IsDirectionReversed="True" Margin="9,0,2,0">
+          <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/></Track.DecreaseRepeatButton>
+          <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border CornerRadius="3" Background="#B9CEC5"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+          <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/></Track.IncreaseRepeatButton>
+         </Track>
+        </ControlTemplate>
+       </Setter.Value></Setter>
+      </Style>
+     </ScrollViewer.Resources>
+     <StackPanel Name="Rows"/>
+    </ScrollViewer>
+    <StackPanel Name="Empty" HorizontalAlignment="Center" VerticalAlignment="Center">
+     <TextBlock Name="EmptyTitle" FontSize="21" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+     <TextBlock Name="EmptyHelp" Margin="0,10,0,19" Foreground="#536F68" TextAlignment="Center" LineHeight="23"/>
+     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+      <Button Name="Link" Content="关联当前账号" Style="{StaticResource Primary}"/>
+      <Button Name="Explore" Content="试用演示" Margin="12,0,0,0"/>
+     </StackPanel>
+    </StackPanel>
+   </Grid>
+   <Border Grid.Row="4" BorderThickness="0,1,0,0" BorderBrush="#DCE4E0" Background="#F0F4F0">
+    <DockPanel Margin="28,0">
+     <Button Name="Tray" DockPanel.Dock="Right" Background="Transparent" BorderThickness="0" Content="收至托盘" Padding="10,0" FontSize="13"/>
+     <Button Name="Help" DockPanel.Dock="Right" Background="Transparent" BorderThickness="0" Content="使用说明" Padding="12,0" FontSize="13"/>
+     <TextBlock Name="Status" VerticalAlignment="Center" FontSize="13" Foreground="#42645E" TextTrimming="CharacterEllipsis"/>
+    </DockPanel>
+   </Border>
+  </Grid>
+  <Grid Name="Shade" Background="#75112D2D" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
+   <Border CornerRadius="17" Width="474" Padding="30" VerticalAlignment="Center" Background="White">
+    <StackPanel>
+     <TextBlock Name="Heading" FontWeight="SemiBold" FontSize="21" TextWrapping="Wrap"/>
+     <TextBlock Name="Detail" Margin="0,12,0,18" TextWrapping="Wrap" LineHeight="24" Foreground="#415F59"/>
+     <Border Name="EditBox" BorderBrush="#99B5AC" BorderThickness="1" Height="40" CornerRadius="6" Margin="0,0,0,18">
+      <TextBox Name="Edit" MaxLength="32" Margin="10,0" AutomationProperties.Name="备注"/>
+     </Border>
+     <StackPanel Name="Actions" Orientation="Horizontal" HorizontalAlignment="Right"/>
+    </StackPanel>
+   </Border>
+  </Grid>
+ </Grid>
+</Window>
