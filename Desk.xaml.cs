@@ -44,6 +44,7 @@ public partial class Desk : Window {
               (ascending?"改为从高到低":"改为从低到高",()=>Order(column)));
         Add.Click+=(_,_)=>Menu(Add,("关联当前 Codex 账号",Connect),("登录另一个账号",SignIn));
         Sync.Click+=(_,_)=>RefreshAll(null);
+        SetupTokenPage();
         ProxyButton.Click+=(_,_)=>EditProxy();
         RemoveProxy.Click+=(_,_)=>RemoveEndpoint();
         Endpoint.AddHandler(TextBox.TextChangedEvent,new TextChangedEventHandler((_,_)=>{
@@ -55,6 +56,11 @@ public partial class Desk : Window {
         Help.Click+=(_,_)=>Dialog("使用山岚",
            "关联当前账号，或在官方网页授权新账号。账号仅保存在本机，按 Windows 用户加密。仅支持默认目录的 ChatGPT 文件登录。\n\n综合排序取两个窗口剩余比例的较小值。首行固定当前账号，灰色数据仅供参考。窗口打开或收至托盘后每 5 分钟检查一次。\n\n切换前请保存草稿并等待任务结束。确认后将正常退出并重开 Codex。项目与历史仍共用，切换无法保证任务恢复。\n\nCtrl + F 搜索，F5 刷新，Esc 取消或清空搜索。","知道了",Dismiss);
         PreviewKeyDown+=(_,e)=>{
+            if(TokenPage.IsVisible) {
+                if(e.Key==Key.Escape){CloseTokens();e.Handled=true;}
+                if(e.Key==Key.F5){UpdateTokens();e.Handled=true;}
+                return;
+            }
             if(e.Key==Key.Escape) {if(Shade.IsVisible)escape?.Invoke();else if(working)pending?.Cancel();else Search.Clear();e.Handled=true;}
             else if(Page.IsEnabled && e.Key==Key.F && Keyboard.Modifiers==ModifierKeys.Control){Search.Focus();Search.SelectAll();e.Handled=true;}
             else if(Page.IsEnabled && e.Key==Key.F5){RefreshAll(null);e.Handled=true;}
@@ -143,6 +149,7 @@ public partial class Desk : Window {
         foreach(var p in data) Rows.Children.Add(Row(p));
         bool empty=db.Items.Count==0;
         Sync.IsEnabled=!empty&&!working;Sort.IsEnabled=!empty;Add.IsEnabled=!working;
+        TokenButton.IsEnabled=!working||refreshing;
         ProxyButton.IsEnabled=!working;
         ProxyButton.Content=proxy==null?"代理 · 待修正":proxy.Selected is string endpoint?$"代理 · {new Uri(endpoint).Port}":"代理 · 自动";
         ProxyButton.ToolTip=proxy?.Selected??"代理设置";
@@ -182,7 +189,7 @@ public partial class Desk : Window {
         var refresh=Btn("↻",()=>RefreshAll(p),"刷新此账号额度");refresh.IsEnabled=!working;refresh.FontSize=19;refresh.BorderThickness=new Thickness(0);refresh.Background=Brushes.Transparent;refresh.Width=36;refresh.Padding=new Thickness(0);
         var change=Btn(now?"当前":"切换",()=>Switch(p));change.Width=68;change.IsEnabled=!now;change.Margin=new Thickness(3,0,5,0);
         var more=Btn("•••",()=>{},"账号选项");more.IsEnabled=!working;more.BorderThickness=new Thickness(0);more.Background=Brushes.Transparent;more.Width=34;more.Padding=new Thickness(0);
-        more.Click+=(_,_)=>Menu(more,("账号详情",()=>Details(p)),("编辑备注",()=>Rename(p)),("移出山岚",()=>Forget(p)));
+        more.Click+=(_,_)=>Menu(more,("Token 统计",()=>OpenTokens(p)),("账号详情",()=>Details(p)),("编辑备注",()=>Rename(p)),("移出山岚",()=>Forget(p)));
         actions.Children.Add(refresh);actions.Children.Add(change);actions.Children.Add(more);Cell(actions,3);
         return new Border{Child=grid,Height=75,Margin=new Thickness(0,0,0,6),Background=Paint(now?"#ECF6EF":"#FFFFFF"),BorderBrush=Paint(now?"#A2CCB8":"#DFE7E2"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12)};
     }

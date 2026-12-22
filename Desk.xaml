@@ -65,6 +65,7 @@
      </Grid>
     </Border>
     <StackPanel Grid.Column="1" Orientation="Horizontal">
+     <Button Name="TokenButton" Content="Token 统计" Margin="0,0,10,0" Background="#E6F1EB" ToolTip="查看 Codex 账号用量和积分中心的模型明细"/>
      <Button Name="Sort" Margin="0,0,10,0" Content="综合剩余 ↓" ToolTip="综合值取两种剩余比例的较小值。当前账号置顶。"/>
      <Button Name="Sync" Content="刷新全部" Margin="0,0,10,0" ToolTip="刷新剩余额度 (F5)"/>
      <Button Name="Add" Style="{StaticResource Primary}" Content="＋  添加账号"/>
@@ -112,6 +113,44 @@
      <TextBlock Name="Status" VerticalAlignment="Center" FontSize="13" Foreground="#42645E" TextTrimming="CharacterEllipsis"/>
     </DockPanel>
    </Border>
+  </Grid>
+  <Grid Name="TokenPage" Visibility="Collapsed" Background="#F6F8F5">
+   <Grid.RowDefinitions>
+    <RowDefinition Height="82"/><RowDefinition Height="68"/><RowDefinition Height="Auto"/>
+    <RowDefinition Height="Auto"/><RowDefinition Height="37"/><RowDefinition/><RowDefinition Height="44"/>
+   </Grid.RowDefinitions>
+   <DockPanel Background="#E5F1EB">
+    <Button Name="TokenBack" DockPanel.Dock="Right" Content="返回账号" Margin="10,0,28,0"/>
+    <StackPanel Orientation="Horizontal" Margin="28,0,0,0">
+     <Path Fill="#145B50" Data="M0,17 L10,1 15,9 19,4 28,17 20,17 15,12 10,17Z" VerticalAlignment="Center" Margin="0,0,12,0"/>
+     <TextBlock Text="Codex Token 统计" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"/>
+     <TextBlock Name="TokenDemo" Text="  /  演示" Foreground="#9A5321" VerticalAlignment="Center" Visibility="Collapsed"/>
+    </StackPanel>
+   </DockPanel>
+   <DockPanel Grid.Row="1" Margin="28,0">
+    <Button DockPanel.Dock="Right" Name="TokenRefresh" Content="更新全部" Style="{StaticResource Primary}" Margin="10,0,0,0"/>
+    <Button DockPanel.Dock="Right" Name="TokenPeriod" Content="近 30 天 ▾" Width="112"/>
+    <Button DockPanel.Dock="Left" Name="AccountTab" Content="账号一览" Margin="0,0,6,0"/>
+    <Button DockPanel.Dock="Left" Name="DailyTab" Content="每日用量" Margin="0,0,6,0"/>
+    <Button DockPanel.Dock="Left" Name="ModelsTab" Content="模型明细" Margin="0,0,6,0"/>
+    <Button DockPanel.Dock="Left" Name="CenterTab" Content="积分中心" Margin="0,0,16,0"/>
+    <Button Name="TokenPick" ToolTip="选择账号或渠道" Margin="0,0,10,0" Padding="8,0">
+     <TextBlock Name="TokenPickLabel" TextTrimming="CharacterEllipsis"/>
+    </Button>
+   </DockPanel>
+   <Border Grid.Row="2" Background="White" CornerRadius="12" BorderBrush="#DFE7E2" BorderThickness="1" Margin="28,0" Padding="18,14">
+    <UniformGrid Name="TokenSummary" Rows="1"/>
+   </Border>
+   <TextBlock Grid.Row="3" Name="TokenNote" Margin="30,12,28,4" TextWrapping="Wrap" LineHeight="21" Foreground="#506C66" FontSize="13"/>
+   <Grid Grid.Row="4" Name="TokenHead" Margin="28,0,45,0"/>
+   <ScrollViewer Grid.Row="5" Name="TokenScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="28,0,28,0">
+    <StackPanel Name="TokenRows"/>
+   </ScrollViewer>
+   <DockPanel Grid.Row="6" Background="#EDF3EE">
+    <Button Name="TokenGroup" DockPanel.Dock="Right" Content="按日期查看" Margin="8,0,28,0" Height="30" FontSize="13"/>
+    <Button Name="ModelFilter" DockPanel.Dock="Right" Content="全部模型 ▾" Margin="8,0,0,0" Height="30" FontSize="13" MaxWidth="260"/>
+    <TextBlock Margin="28,0,8,0" Name="TokenStatus" TextTrimming="CharacterEllipsis" Foreground="#375F55" VerticalAlignment="Center" FontSize="13"/>
+   </DockPanel>
   </Grid>
   <Grid Name="Shade" Background="#75112D2D" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
    <Border CornerRadius="17" Width="474" Padding="30" VerticalAlignment="Center" Background="White">

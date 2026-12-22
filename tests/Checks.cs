@@ -94,6 +94,50 @@ internal static class Checks {
         Test(Profile.Select(store.Items,"",2,false,one.User.Key).First()==one,"current pinned");
         Test(!Bridge.Allowed("https://auth.openai.com.example.org/")&&!Bridge.Allowed("file:///test")&&Bridge.Allowed("https://auth.openai.com/oauth/authorize"),"login URL validation");
     }
+    static void TokenChecks(string root) {
+        var day=new DateOnly(2026,12,20);
+        var stats=TokenStats.Parse(JsonSerializer.SerializeToElement(new{stats=new{
+            lifetime_tokens=6000000000L,daily_usage_buckets=new[]{new{start_date="2026-12-21",tokens=31},new{start_date="2026-12-20",tokens=50}}
+        }}));
+        Test(stats.Lifetime==6000000000L && stats.Sum(day,day.AddDays(1))==81 && stats.Sum(day,day)==50,"lifetime independent from inclusive date filter");
+        Test(stats.Sum(day.AddDays(2),day.AddDays(3))==null,"missing day is not zero");
+        Rejected(()=>TokenStats.Parse(JsonSerializer.SerializeToElement(new {stats=new {lifetime_tokens=-1}})),"negative stats rejected");
+        var store=new Cabinet(Path.Combine(root,"tokens"));
+        var a=store.Put(Fixture("same","lab"));a.Tokens=stats;
+        store.Put(Fixture("same","studio"));store.Save();store.Load();
+        Test(store.Items.Single(x=>x.User==a.User).Tokens!.Sum(day,day)==50 && store.Items.Single(x=>x.User!=a.User).Tokens==null,
+            "encrypted account stats isolated by workspace");
+        using var sample=JsonDocument.Parse("""
+        {"generatedAt":"2026-12-22T02:00:00Z","codexAccount":{"settledTo":"2026-12-19","stale":true},
+         "platforms":[{"id":"codex-official"},{"id":"codex","warning":"incomplete"}],
+         "days":{"2026-12-20":{"codex-official":{"demo":{"input":20,"cacheRead":80,"cacheWrite":5,"output":12,"requests":1,"estimated":900}},
+                                "codex":{"abc":{"output":100}},"workbuddy":{"abc":{"input":1000}}},
+                 "2026-12-21":{"codex-official":{"demo":{"input":30,"output":10,"requests":1}}}}}
+        """);
+        var center=CenterReport.Parse(sample.RootElement);
+        var total=TokenRow.Merge(center.Rows.Where(r=>r.Channel=="codex-official"));
+        Test(total.Total==157 && total.Requests==2 && total.Input==50 && total.Read==80,"center four buckets, no estimates or cross-channel doubles");
+        Test(center.Rows.Count==3 && center.NoticeText.Contains("缓存") && center.Warnings.SetEquals(["codex"]),"center warnings and stale account metadata");
+        var dir=Directory.CreateDirectory(Path.Combine(root,"sessions","2026","12","20")).FullName;
+        var file=Path.Combine(dir,"rollout-check.jsonl");
+        string Usage(int input,int cache,int output)=>JsonSerializer.Serialize(new{timestamp="2026-12-20T02:00:00Z",type="event_msg",payload=new{
+            type="token_count",info=new{total_token_usage=new{input_tokens=input,cached_input_tokens=cache,output_tokens=output,reasoning_output_tokens=3}}}});
+        string Model(string model)=>JsonSerializer.Serialize(new{type="turn_context",payload=new{model}});
+        File.WriteAllLines(file,[
+            """{"type":"session_meta","payload":{"model_provider":"openai"}}""",
+            Model("variant-a"),Usage(200,150,50),Usage(200,150,50),
+            JsonSerializer.Serialize(new{type="response_item",payload=new{body=new string('a',150000)}}),
+            Model("variant-b"),Usage(230,170,60),Usage(15,5,6),
+            Model("variant-a"),Usage(30,10,10),"""{"type":"turn_context","payload":"""]);
+        var archive=Directory.CreateDirectory(Path.Combine(root,"archived_sessions")).FullName;
+        File.Copy(file,Path.Combine(archive,Path.GetFileName(file)));
+        var report=LocalModels.Scan(root,CancellationToken.None);
+        var first=report.Rows.Single(x=>x.Model=="variant-a");
+        var second=report.Rows.Single(x=>x.Model=="variant-b");
+        Test(first.Channel=="codex-official" && first.Total==269 && first.Requests==2,"model switch and duplicate events across archived copy");
+        Test(second.Total==61 && second.Input==20 && second.Read==25 && second.Output==16 && second.Requests==2,"model delta, cache split and reset");
+        Test(report.Warnings.Count>0,"partial record marked incomplete");
+    }
     static void Proxies(string root) {
         var start=new ProcessStartInfo();
         start.Environment["https_proxy"]="http://old:8888";
@@ -162,7 +206,26 @@ internal static class Checks {
         Press(Find<Button>(w,"WeekSort"));
         Test(Find<Button>(w,"Sort").Content.ToString()=="每周剩余 ↑","header toggle");
         Press(Find<Button>(w,"FiveSort"));
+        Press(Find<Button>(w,"TokenButton"));Render(w,output==null?null:output+".accounts.png");
+        var tokens=Find<StackPanel>(w,"TokenRows");
+        Test(tokens.Children.Count==6 && !Find<Grid>(w,"Page").IsVisible,"token overview");
+        Press(Find<Button>(w,"DailyTab"));Render(w,output==null?null:output+".daily.png");
+        Test(tokens.Children.Count==30,"account daily range");
+        Press(Find<Button>(w,"TokenBack"));
         w.Width=850;w.Height=560;Render(w,output==null?null:output+".small.png");
+        Press(Find<Button>(w,"TokenButton"));Press(Find<Button>(w,"ModelsTab"));
+        Render(w,output==null?null:output+".models.png");
+        var modelButton=((Grid)((Border)tokens.Children[0]).Child).Children.OfType<Button>().Single();
+        Press(modelButton);Render(w,output==null?null:output+".filtered.png");
+        Test(tokens.Children.Count==30 && Find<Button>(w,"ModelFilter").Content.ToString()!.StartsWith("demo-") &&
+            Find<TextBlock>(w,"TokenNote").Text.Contains("当前模型"),"selected model opens daily breakdown");
+        Press(Find<Button>(w,"CenterTab"));
+        Render(w,output==null?null:output+".center.png");
+        Test(tokens.Children.Count==3 && Find<Button>(w,"TokenGroup").IsVisible,"model breakdown");
+        Press(Find<Button>(w,"TokenGroup"));
+        Test(tokens.Children.Count==30,"center daily breakdown");
+        Press(Find<Button>(w,"TokenBack"));
+        Test(Find<Grid>(w,"Page").IsVisible && rows.Children.Count==6,"return to quota list");
         var proxy=Find<Button>(w,"ProxyButton");
         var actions=Find<StackPanel>(w,"Actions");
         var manual=Find<RadioButton>(w,"ManualProxy");
@@ -282,6 +345,7 @@ internal static class Checks {
             Names(folder);
             Storage(folder);
             Proxies(folder);
+            TokenChecks(folder);
             DesktopFlow(folder);
             if(args.Contains("--probe"))Probe(Path.Combine(folder,"blank")).GetAwaiter().GetResult();
             Ui(args.FirstOrDefault(a=>a.EndsWith(".png")));

@@ -112,6 +112,8 @@ internal sealed class Profile {
     public string Label {get;set;}="";
     public string Plan {get;set;}="";
     public Limits? Usage {get;set;}
+    public TokenStats? Tokens {get;set;}
+    [JsonIgnore] public string TokenProblem {get;set;}="";
     [JsonIgnore] public string Problem {get;set;}="";
     [JsonIgnore] public string Title => Label.Length>0 ? Label : AccountName.Length>0 ? AccountName : User.Mail.Split('@')[0];
     [JsonIgnore] public string Caption => Label.Length>0 && AccountName.Length>0 && Label!=AccountName
