@@ -45,7 +45,7 @@ internal sealed class Bridge : IDisposable {
         token.ThrowIfCancellationRequested();
         var session=new Bridge(Cli,home,token);
         try {
-            var hello=await session.Call("initialize",new{clientInfo=new{name="mistline",title="Mistline",version="0.1.0"}});
+            var hello=await session.Call("initialize",new{clientInfo=new{name="mistline",title=Program.Product,version=typeof(Bridge).Assembly.GetName().Version!.ToString(3)}});
             if(!string.Equals(Path.GetFullPath(hello.GetProperty("codexHome").GetString()!),Path.GetFullPath(home),StringComparison.OrdinalIgnoreCase))
                 throw new Notice("CLI 使用了其他登录目录，已中止。");
             await session.Send(new{method="initialized"});

@@ -9,6 +9,7 @@ global using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Text.Json.Serialization;
 
 namespace Mistline;
 
@@ -60,6 +61,27 @@ internal record Limits(WindowLimit? Short, WindowLimit? Week, DateTimeOffset At)
 
 // Local identity hints only. Authorization and online account verification belong to Codex.
 internal record LocalId(string Key,string Mail,string Workspace) {
+    static JsonDocument Claims(JsonElement tokens) {
+        string payload=tokens.GetProperty("id_token").GetString()!.Split('.')[1].Replace('-','+').Replace('_','/');
+        return JsonDocument.Parse(Convert.FromBase64String(payload.PadRight((payload.Length+3)/4*4,'=')));
+    }
+    // A display claim can change independently of the identity and workspace.
+    public static string ReadName(byte[] login) {
+        if(login.Length==0)return "";
+        try {
+            using var auth=JsonDocument.Parse(login);
+            using var claims=Claims(auth.RootElement.GetProperty("tokens"));
+            if(!claims.RootElement.TryGetProperty("name",out var property) ||
+               property.ValueKind!=JsonValueKind.String)return "";
+            var raw=property.GetString();
+            if(string.IsNullOrWhiteSpace(raw) || raw.Length>128)return "";
+            var name=Regex.Replace(raw,@"[\u061c\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]","");
+            return Regex.Replace(name,@"[\s\p{Cc}]+"," ").Trim();
+        } catch(Exception e) when(e is JsonException or FormatException or InvalidOperationException
+              or KeyNotFoundException or IndexOutOfRangeException or NullReferenceException) {
+            return "";
+        }
+    }
     public static LocalId From(byte[] data) {
         try {
             using var auth=JsonDocument.Parse(data);
@@ -67,8 +89,7 @@ internal record LocalId(string Key,string Mail,string Workspace) {
             if(root.TryGetProperty("auth_mode",out var mode) && mode.GetString()!="chatgpt") throw new FormatException();
             var tokens=root.GetProperty("tokens");
             var workspace=tokens.GetProperty("account_id").GetString();
-            string payload=tokens.GetProperty("id_token").GetString()!.Split('.')[1].Replace('-','+').Replace('_','/');
-            using var claims=JsonDocument.Parse(Convert.FromBase64String(payload.PadRight((payload.Length+3)/4*4,'=')));
+            using var claims=Claims(tokens);
             var sub=claims.RootElement.GetProperty("sub").GetString();
             var mail=claims.RootElement.GetProperty("email").GetString();
             if(string.IsNullOrWhiteSpace(workspace)||string.IsNullOrWhiteSpace(sub)||string.IsNullOrWhiteSpace(mail) ||
@@ -82,13 +103,20 @@ internal record LocalId(string Key,string Mail,string Workspace) {
 
 internal sealed class Profile {
     public required LocalId User {get;set;}
-    public required byte[] Login {get;set;}
+    byte[] login=[];
+    public required byte[] Login {
+        get=>login;
+        set { login=value; AccountName=LocalId.ReadName(value); }
+    }
+    [JsonIgnore] public string AccountName {get;internal set;}="";
     public string Label {get;set;}="";
     public string Plan {get;set;}="";
     public Limits? Usage {get;set;}
-    [System.Text.Json.Serialization.JsonIgnore] public string Problem {get;set;}="";
-    public string Title => Label.Length>0 ? Label : User.Mail.Split('@')[0];
-    public bool Matches(string query) => (User.Mail+" "+Label+" "+User.Workspace).Contains(query.Trim(),StringComparison.OrdinalIgnoreCase);
+    [JsonIgnore] public string Problem {get;set;}="";
+    [JsonIgnore] public string Title => Label.Length>0 ? Label : AccountName.Length>0 ? AccountName : User.Mail.Split('@')[0];
+    [JsonIgnore] public string Caption => Label.Length>0 && AccountName.Length>0 && Label!=AccountName
+        ? $"{Label}  ·  {AccountName}" : Title;
+    public bool Matches(string query) => (User.Mail+" "+Label+" "+AccountName+" "+User.Workspace).Contains(query.Trim(),StringComparison.OrdinalIgnoreCase);
     public static IEnumerable<Profile> Select(IEnumerable<Profile> items,string search,int column,bool ascending,string? current) {
         int Score(Profile p)=> p.Problem.Length>0 ? -1 : p.Usage?.Rank(column)??-1;
         return items.Where(p=>p.Matches(search)).OrderByDescending(p=>p.User.Key==current)

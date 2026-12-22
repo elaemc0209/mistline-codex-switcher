@@ -63,18 +63,18 @@ public partial class Desk : Window {
     }
     void Sample() {
         db.Items.Clear();
-        var sample=new (string title,string mail,string plan,int a,int b,int h,int w)[]{
-            ("日常开发","lin@example.com","Plus",64,81,137,4420),
-            ("实验室","lab@example.org","Business",96,92,283,8120),
-            ("独立项目","studio@example.net","Pro",86,58,94,3080),
-            ("开源协作","oss@example.org","Plus",38,73,45,1720),
-            ("文献整理","read@example.com","Plus",12,47,26,5280),
-            ("访客","guest@example.net","Free",-1,30,0,320)
+        var sample=new (string title,string name,string mail,string plan,int a,int b,int h,int w)[]{
+            ("日常开发","林夏","lin@example.com","Plus",64,81,137,4420),
+            ("实验室","许青","lab@example.org","Business",96,92,283,8120),
+            ("","Alex Lee","studio@example.net","Pro",86,58,94,3080),
+            ("","何雨辰","oss@example.org","Plus",38,73,45,1720),
+            ("文献整理","陈晓","read@example.com","Plus",12,47,26,5280),
+            ("访客","","guest@example.net","Free",-1,30,0,320)
         };
         var now=DateTimeOffset.UtcNow;
         foreach(var x in sample) {
             var id=Guid.NewGuid().ToString("N");
-            db.Items.Add(new Profile{User=new(id,x.mail,"DEMO0"+db.Items.Count),Label=x.title,Plan=x.plan,Login=[],
+            db.Items.Add(new Profile{User=new(id,x.mail,"DEMO0"+db.Items.Count),Label=x.title,Plan=x.plan,Login=[],AccountName=x.name,
                 Usage=new(x.a<0?null:new(x.a,now.AddMinutes(x.h).ToUnixTimeSeconds()),new(x.b,now.AddMinutes(x.w).ToUnixTimeSeconds()),now)});
         }
         current=db.Items[0].User.Key;
@@ -94,7 +94,7 @@ public partial class Desk : Window {
     }
     void MinimizeToTray() {
         if(icon==null) {
-            icon=new Forms.NotifyIcon{Text="Mistline · 山岚",Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),Visible=true};
+            icon=new Forms.NotifyIcon{Text=Program.Product+" · 山岚",Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),Visible=true};
             icon.MouseClick+=(_,_)=>{Show();WindowState=WindowState.Normal;Activate();};
         }
         Hide();
@@ -123,7 +123,7 @@ public partial class Desk : Window {
     void Draw() {
         var data=Profile.Select(db.Items,Search.Text,column,ascending,current).ToArray();
         var active=db.Items.FirstOrDefault(p=>p.User.Key==current);
-        Summary.Text=active!=null?"正在使用   "+active.Title+"    ·    "+active.User.Mail:
+        Summary.Text=active!=null?"正在使用   "+active.Caption+"    ·    "+active.User.Mail:
             db.Items.Count==0?"在一个窗口里管理你的 Codex 账号":"当前登录未关联，或无法识别";
         Summary.MaxWidth=405; Summary.TextTrimming=TextTrimming.CharacterEllipsis; Summary.HorizontalAlignment=HorizontalAlignment.Left;
         Summary.ToolTip=Summary.Text;
@@ -138,7 +138,7 @@ public partial class Desk : Window {
         Scroll.Visibility=data.Length>0?Visibility.Visible:Visibility.Hidden;
         Empty.Visibility=data.Length==0?Visibility.Visible:Visibility.Collapsed;
         EmptyTitle.Text=empty?"从你的第一个账号开始":"没有找到匹配的账号";
-        EmptyHelp.Text=empty?"关联现有的 Codex 登录，或用右上角添加其他账号。\n登录资料只会保存在此 Windows 用户下。":"试试邮箱的一部分，或者清空搜索条件。";
+        EmptyHelp.Text=empty?"关联现有的 Codex 登录，或用右上角添加其他账号。\n登录资料只会保存在此 Windows 用户下。":"试试姓名或邮箱的一部分，或者清空搜索条件。";
         Link.Content=empty?"关联当前账号":"清空搜索";
         Explore.Visibility=empty?Visibility.Visible:Visibility.Collapsed;
     }
@@ -157,11 +157,11 @@ public partial class Desk : Window {
         var tag=Text(now?"使用中":plan,12,now?"#12684D":"#566F69");
         var label=new Border{Child=tag,Background=Paint(now?"#D3EBDE":"#EFF3F1"),Padding=new Thickness(6,2,6,2),CornerRadius=new CornerRadius(5),Margin=new Thickness(9,0,8,0),Visibility=tag.Text.Length>0?Visibility.Visible:Visibility.Collapsed};
         DockPanel.SetDock(label,Dock.Right);line.Children.Add(label);
-        line.Children.Add(Text(p.Title,15,"#183D36",true)); names.Children.Add(line);
+        line.Children.Add(Text(p.Caption,15,"#183D36",true)); names.Children.Add(line);
         bool duplicate=db.Items.Count(q=>q.User.Mail==p.User.Mail)>1;
         var sub=Text((duplicate?p.User.Workspace+" · ":"")+p.User.Mail,12,"#506C66");
         sub.Margin=new Thickness(0,4,0,0);names.Children.Add(sub);info.Children.Add(names);
-        info.ToolTip=$"{p.User.Mail}  ·  {plan}\n工作区指纹  {p.User.Workspace}\n"+(p.Usage==null?"未刷新":$"最近更新  {p.Usage.At.LocalDateTime:MM-dd HH:mm:ss}")+"\n"+p.Problem;
+        info.ToolTip=$"{p.Caption}\n{p.User.Mail}  ·  {plan}\n工作区指纹  {p.User.Workspace}\n"+(p.Usage==null?"未刷新":$"最近更新  {p.Usage.At.LocalDateTime:MM-dd HH:mm:ss}")+"\n"+p.Problem;
         grid.Children.Add(info);
         void Cell(UIElement child,int index){Grid.SetColumn(child,index);grid.Children.Add(child);}
         Cell(Meter(p,p.Usage?.Short,"#197C69"),1);

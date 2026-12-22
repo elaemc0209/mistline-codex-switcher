@@ -16,7 +16,7 @@ public partial class Desk {
     }
     void Dialog(string title,string body,string accept,Action action,string? extra=null,Action? other=null,bool input=false) {
         Page.IsEnabled=false;Shade.Visibility=Visibility.Visible;
-        Heading.Text=title;Detail.Text=body;EditBox.Visibility=input?Visibility.Visible:Visibility.Collapsed;
+        Heading.Text=title;Detail.Text=body;DetailScroll.ScrollToTop();EditBox.Visibility=input?Visibility.Visible:Visibility.Collapsed;
         Actions.Children.Clear();
         escape=()=>{if(working)pending?.Cancel();else Dismiss();};
         var back=Btn("取消",escape);
@@ -40,14 +40,14 @@ public partial class Desk {
         Dismiss();Identify();Draw();Tell(status);
     }
     void Rename(Profile p) {
-        Dialog("编辑备注",p.User.Mail+"\n留空将使用邮箱前缀。","保存",()=>{
+        Dialog("编辑备注",p.User.Mail+"\n"+(p.AccountName.Length>0?"留空将显示账号姓名「"+p.AccountName+"」。":"未读取到账号姓名，留空将显示邮箱前缀。"),"保存",()=>{
             var old=p.Label;
             try {p.Label=Edit.Text.Trim();Commit("备注已保存");}
             catch {p.Label=old;throw;}
         },input:true);
         Edit.Text=p.Label;Edit.SelectAll();
     }
-    void Details(Profile p)=>Dialog(p.Title,$"{p.User.Mail}\n工作区指纹   {p.User.Workspace}\n套餐   {(p.Plan==""?"未知":p.Plan)}\n最近更新   {p.Usage?.At.LocalDateTime.ToString("MM-dd HH:mm:ss")??"无"}\n{p.Problem}","知道了",Dismiss);
+    void Details(Profile p)=>Dialog("账号详情",$"姓名   {(p.AccountName==""?"未提供":p.AccountName)}\n备注   {(p.Label==""?"无":p.Label)}\n邮箱   {p.User.Mail}\n工作区指纹   {p.User.Workspace}\n套餐   {(p.Plan==""?"未知":p.Plan)}\n最近更新   {p.Usage?.At.LocalDateTime.ToString("MM-dd HH:mm:ss")??"无"}\n{p.Problem}","知道了",Dismiss);
     void Forget(Profile p) {
         Dialog("从山岚移除？",p.User.Mail+"   ·   "+p.User.Workspace+"\n将删除本工具保存的登录副本和备注。当前 Codex 登录保持不变，已授予的访问权限仍然有效。","确认移除",()=>{
             db.Items.Remove(p);
@@ -101,8 +101,10 @@ public partial class Desk {
         try {
             var bytes=demo?Array.Empty<byte>():Desktop.Current();
             var source=demo?null:LocalId.From(bytes);
-            var from=source==null?"演示账号":source.Mail+"   ·   "+source.Workspace;
-            Dialog("确认切换账号",$"从   {from}\n到   {p.User.Mail}   ·   {p.User.Workspace}\n\n"+
+            var active=db.Items.FirstOrDefault(x=>x.User.Key==(source?.Key??current));
+            var from=source??active?.User;
+            var fromName=active?.Caption??LocalId.ReadName(bytes);
+            Dialog("确认切换账号",$"从   {fromName}\n{from?.Mail}   ·   {from?.Workspace}\n\n到   {p.Caption}\n{p.User.Mail}   ·   {p.User.Workspace}\n\n"+
                 (demo?"仅模拟列表变化。":"请保存工作并完全退出 Codex、CLI 和旧切换器。确认后会备份当前登录并替换默认登录文件。项目和历史共用。"),"确认切换",()=>{
                 if(demo){current=p.User.Key;Commit("已模拟切换");return;}
                 db.Activate(p,Desktop.Active,bytes,Desktop.Busy);

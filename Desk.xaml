@@ -1,5 +1,5 @@
 <Window x:Class="Mistline.Desk" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="山岚   ·   Mistline" Width="1000" Height="736" MinWidth="850" MinHeight="560" WindowStartupLocation="CenterScreen"
+ Title="山岚 · Codex 账号管理器  |  Mistline for Codex" Width="1000" Height="736" MinWidth="850" MinHeight="560" WindowStartupLocation="CenterScreen"
  FontFamily="Segoe UI, Microsoft YaHei UI" Foreground="#163C39" Background="#FAFBF8" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
  <Window.Resources>
   <Style TargetType="Button">
@@ -47,7 +47,7 @@
     <StackPanel Margin="32,22,10,0" HorizontalAlignment="Left">
      <StackPanel Orientation="Horizontal">
       <Path Fill="#145B50" Data="M0,17 L10,1 15,9 19,4 28,17 20,17 15,12 10,17Z" VerticalAlignment="Center"/>
-      <TextBlock FontSize="17" FontWeight="SemiBold" Text="  Mistline   山岚" />
+      <TextBlock FontSize="17" FontWeight="SemiBold" Text="  Mistline for Codex   山岚" />
       <TextBlock Name="DemoTag" Text="   /   演示" Foreground="#9A5321" VerticalAlignment="Center"/>
      </StackPanel>
      <TextBlock Text="账号与额度" FontSize="27" FontWeight="SemiBold" Margin="0,8,0,3"/>
@@ -59,8 +59,8 @@
     <Border Height="38" CornerRadius="9" BorderBrush="#CFDED8" BorderThickness="1" Background="White" Margin="0,0,16,0">
      <Grid Margin="12,0">
       <Path Stroke="#59776F" StrokeThickness="1.6" HorizontalAlignment="Left" VerticalAlignment="Center" Data="M13,7 A6,6 0 1 1 1,7 A6,6 0 1 1 13,7 M11,11 L16,16"/>
-      <TextBlock Name="Hint" Text="搜索邮箱、备注或工作区" Foreground="#647C74" VerticalAlignment="Center" Margin="27,0,0,0" IsHitTestVisible="False"/>
-      <TextBox Name="Search" Margin="24,0,48,0" AutomationProperties.Name="搜索账号" MaxLength="256"/>
+      <TextBlock Name="Hint" Text="搜索姓名、邮箱、备注或工作区" TextTrimming="CharacterEllipsis" Foreground="#647C74" VerticalAlignment="Center" Margin="27,0,52,0" IsHitTestVisible="False"/>
+      <TextBox Name="Search" Margin="24,0,48,0" AutomationProperties.Name="搜索姓名、邮箱、备注或工作区" MaxLength="256"/>
       <Button Name="Clear" Content="Ctrl F" BorderThickness="0" FontSize="12" Height="28" Foreground="#536F68" Padding="6,0" HorizontalAlignment="Right" ToolTip="清空搜索"/>
      </Grid>
     </Border>
@@ -116,7 +116,9 @@
    <Border CornerRadius="17" Width="474" Padding="30" VerticalAlignment="Center" Background="White">
     <StackPanel>
      <TextBlock Name="Heading" FontWeight="SemiBold" FontSize="21" TextWrapping="Wrap"/>
-     <TextBlock Name="Detail" Margin="0,12,0,18" TextWrapping="Wrap" LineHeight="24" Foreground="#415F59"/>
+     <ScrollViewer Name="DetailScroll" MaxHeight="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,12,0,18">
+      <TextBlock Name="Detail" TextWrapping="Wrap" LineHeight="24" Foreground="#415F59"/>
+     </ScrollViewer>
      <Border Name="EditBox" BorderBrush="#99B5AC" BorderThickness="1" Height="40" CornerRadius="6" Margin="0,0,0,18">
       <TextBox Name="Edit" MaxLength="32" Margin="10,0" AutomationProperties.Name="备注"/>
      </Border>
