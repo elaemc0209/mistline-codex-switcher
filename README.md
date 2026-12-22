@@ -1,5 +1,7 @@
 # 山岚 · Mistline for Codex
 
+**[下载 Windows 11 x64 安装包（v0.1.1 · MSI · 61 MB）](https://github.com/elaemc0209/mistline-codex-switcher/releases/download/v0.1.1/Mistline-for-Codex-0.1.1-win-x64.msi)**　·　[最新版本](https://github.com/elaemc0209/mistline-codex-switcher/releases/latest)　·　[SHA-256 校验值](https://github.com/elaemc0209/mistline-codex-switcher/releases/download/v0.1.1/SHA256SUMS.txt)
+
 Windows 11 上的 Codex 账号切换与额度查看工具。按姓名、邮箱或备注搜索，比较 5 小时和每周剩余额度，确认后手动切换账号。
 
 An unofficial Windows account switcher and quota viewer for Codex. Search saved accounts, compare remaining usage across both windows and confirm each switch. This independent project is not affiliated with OpenAI or other products named Mistline.
@@ -8,9 +10,13 @@ An unofficial Windows account switcher and quota viewer for Codex. Search saved 
 
 *演示界面使用虚构的姓名、邮箱和额度。*
 
-## 快速试用
+## 安装与试用
 
-本仓库提供源代码。使用 Windows 11 x64 和 .NET 8 SDK，在项目根目录打开 PowerShell，运行以下命令即可用虚构账号体验界面。
+双击下载的 MSI，安装后从开始菜单打开 **Mistline for Codex**。首次打开可点「试用演示」，无需登录即可体验。安装包已包含 .NET 桌面运行时，无需另装 SDK。使用真实账号需要官方 Codex 桌面端和 CLI。
+
+安装包尚未签名，Windows 可能提示未知发布者。请核对下载来源及 SHA-256 校验值。卸载应用时会保留本地加密账号库，清理方式见 [安全说明](SECURITY.md)。
+
+从源码试用时，请先安装 .NET 8 SDK，再在项目根目录打开 PowerShell 运行以下命令。
 
 ```powershell
 dotnet run --project Mistline.csproj -c Release -- --demo
@@ -20,7 +26,7 @@ dotnet run --project Mistline.csproj -c Release -- --demo
 
 ## 运行
 
-按下方[构建说明](#从源码构建)生成程序后，运行 `out\Mistline.exe`。在其他电脑上使用时，需要复制完整输出目录并安装 .NET 8 Desktop Runtime。工具不注册开机启动，不修改 Codex 的菜单。关闭窗口退出程序，点「收至托盘」后可单击托盘图标调回窗口。
+使用 MSI 安装后可从开始菜单启动。按下方[构建说明](#从源码构建)自行编译的版本可运行 `out\Mistline.exe`，需要 .NET 8 Desktop Runtime。工具不注册开机启动，不修改 Codex 的菜单。关闭窗口退出程序，点「收至托盘」后可单击托盘图标调回窗口。
 
 - 想先了解界面，可在首次打开时点「试用演示」，或运行 `Mistline.exe --demo`。演示仅使用内存中的虚构账号。
 - 运行 `Mistline.exe --check` 可离屏加载演示窗口。退出码 0 表示窗口及六个模拟账号行已加载，此检查不读取实际登录。
