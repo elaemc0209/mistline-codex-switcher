@@ -5,7 +5,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
-    <Version>0.1.1</Version>
+    <Version>0.1.2</Version>
     <Product>Mistline for Codex</Product>
     <AssemblyTitle>Mistline for Codex</AssemblyTitle>
     <Description>山岚 · Codex 账号管理器</Description>

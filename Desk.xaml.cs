@@ -44,13 +44,13 @@ public partial class Desk : Window {
         Explore.Click+=(_,_)=>{if(demo) Sample(); else Process.Start(new ProcessStartInfo(Environment.ProcessPath!,"--demo"){UseShellExecute=false});Draw();};
         Tray.Click+=(_,_)=>MinimizeToTray();
         Help.Click+=(_,_)=>Dialog("使用山岚",
-           "关联当前账号，或在官方网页授权新账号。账号仅保存在本机，按 Windows 用户加密。仅支持默认目录的 ChatGPT 文件登录。\n\n综合排序取两个窗口剩余比例的较小值。首行固定当前账号，灰色数据仅供参考。窗口打开或收至托盘后每 5 分钟检查一次。\n\n切换前请保存任务并退出 Codex 和其他切换器。项目与历史仍共用，切换无法保证任务恢复。\n\nCtrl + F 搜索，F5 刷新，Esc 取消或清空搜索。","知道了",Dismiss);
+           "关联当前账号，或在官方网页授权新账号。账号仅保存在本机，按 Windows 用户加密。仅支持默认目录的 ChatGPT 文件登录。\n\n综合排序取两个窗口剩余比例的较小值。首行固定当前账号，灰色数据仅供参考。窗口打开或收至托盘后每 5 分钟检查一次。\n\n切换前请保存草稿并等待任务结束。确认后将正常退出并重开 Codex。项目与历史仍共用，切换无法保证任务恢复。\n\nCtrl + F 搜索，F5 刷新，Esc 取消或清空搜索。","知道了",Dismiss);
         PreviewKeyDown+=(_,e)=>{
             if(e.Key==Key.Escape) {if(Shade.IsVisible)escape?.Invoke();else if(working)pending?.Cancel();else Search.Clear();e.Handled=true;}
             else if(Page.IsEnabled && e.Key==Key.F && Keyboard.Modifiers==ModifierKeys.Control){Search.Focus();Search.SelectAll();e.Handled=true;}
             else if(Page.IsEnabled && e.Key==Key.F5){RefreshAll(null);e.Handled=true;}
         };
-        Closing+=(_,e)=>{if(working){pending?.Cancel();e.Cancel=true;Tell("正在取消操作，请稍后关闭。");}};
+        Closing+=(_,e)=>{if(working){pending?.Cancel();e.Cancel=true;Tell(pending==null?"操作进行中，请稍后关闭。":"正在取消操作，请稍后关闭。");}};
         Closed+=(_,_)=>{timer.Stop();icon?.Dispose();};
         timer.Tick+=(_,_)=>{
             if(working||Shade.IsVisible||Rows.IsKeyboardFocusWithin)return;
@@ -166,10 +166,10 @@ public partial class Desk : Window {
         void Cell(UIElement child,int index){Grid.SetColumn(child,index);grid.Children.Add(child);}
         Cell(Meter(p,p.Usage?.Short,"#197C69"),1);
         Cell(Meter(p,p.Usage?.Week,"#4979A0"),2);
-        var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,0,9,0),IsEnabled=!working};
-        var refresh=Btn("↻",()=>RefreshAll(p),"刷新此账号额度");refresh.FontSize=19;refresh.BorderThickness=new Thickness(0);refresh.Background=Brushes.Transparent;refresh.Width=36;refresh.Padding=new Thickness(0);
+        var actions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,0,9,0),IsEnabled=!working||refreshing};
+        var refresh=Btn("↻",()=>RefreshAll(p),"刷新此账号额度");refresh.IsEnabled=!working;refresh.FontSize=19;refresh.BorderThickness=new Thickness(0);refresh.Background=Brushes.Transparent;refresh.Width=36;refresh.Padding=new Thickness(0);
         var change=Btn(now?"当前":"切换",()=>Switch(p));change.Width=68;change.IsEnabled=!now;change.Margin=new Thickness(3,0,5,0);
-        var more=Btn("•••",()=>{},"账号选项");more.BorderThickness=new Thickness(0);more.Background=Brushes.Transparent;more.Width=34;more.Padding=new Thickness(0);
+        var more=Btn("•••",()=>{},"账号选项");more.IsEnabled=!working;more.BorderThickness=new Thickness(0);more.Background=Brushes.Transparent;more.Width=34;more.Padding=new Thickness(0);
         more.Click+=(_,_)=>Menu(more,("账号详情",()=>Details(p)),("编辑备注",()=>Rename(p)),("移出山岚",()=>Forget(p)));
         actions.Children.Add(refresh);actions.Children.Add(change);actions.Children.Add(more);Cell(actions,3);
         return new Border{Child=grid,Height=75,Margin=new Thickness(0,0,0,6),Background=Paint(now?"#ECF6EF":"#FFFFFF"),BorderBrush=Paint(now?"#A2CCB8":"#DFE7E2"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12)};

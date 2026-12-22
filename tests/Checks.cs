@@ -7,6 +7,8 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using System.Windows.Automation;
+using System.Diagnostics;
 
 internal static class Checks {
     static int count;
@@ -149,12 +151,96 @@ internal static class Checks {
         Switch();Press((Button)buttons.Children[1]);Test(Find<TextBlock>(w,"Summary").Text.Contains("实验室"),"demo switch");
         w.Close();
     }
+    static void MockClient(){
+        var app=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};
+        var main=new Window{Title="Sample workspace",ShowActivated=false,ShowInTaskbar=false,
+            Width=310,Height=120,Left=5,Top=5,WindowStartupLocation=WindowStartupLocation.Manual};
+        var file=new MenuItem{Header="文件"};
+        var exit=new MenuItem{Header="退出 Codex Ctrl+Q"};
+        AutomationProperties.SetName(file,"文件");
+        AutomationProperties.SetName(exit,"退出 Codex Ctrl+Q");
+        exit.Click+=(_,_)=>main.Dispatcher.BeginInvoke(main.Close);
+        file.Items.Add(new MenuItem{Header="退出登录"});
+        file.Items.Add(exit);
+        var bar=new Menu();bar.Items.Add(file);
+        var profile=new Button{Content="打开个人资料菜单"};
+        var panel=new StackPanel();panel.Children.Add(bar);panel.Children.Add(profile);
+        main.Content=panel;
+        var overlay=new Window{Title="Activity",Topmost=true,ShowActivated=false,ShowInTaskbar=false,
+            Width=130,Height=70,Left=350,Top=5,Content=new Button{Content="隐藏活动"}};
+        main.ContentRendered+=(_,_)=>overlay.Show();
+        var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(20)};
+        timer.Tick+=(_,_)=>app.Shutdown(3);timer.Start();
+        app.Run(main);
+    }
+    static void DesktopFlow(string path){
+        Test(!Client.IsExit("退出登录","Ctrl+Q") && !Client.IsExit("Close","Ctrl+Q") &&
+            !Client.IsExit("退出 Codex","Ctrl+W") && Client.IsExit("Quit ChatGPT","Ctrl+Q") &&
+            Client.IsExit("退出 ChatGPT Ctrl+Q",""),"only exact quit and shortcut");
+        var main=new Instance(111,1);
+        var helper=new Instance(222,2);
+        var plan=Client.Classify([new(main,1,true,false,false),new(new(112,3),111,true,false,true),
+            new(new(115,4),112,false,false,false),new(helper,1,false,true,false),new(new(223,6),222,false,false,false)]);
+        Test(plan.App==main && plan.Helper==helper && plan.Outside.Length==0,"desktop and helper workers grouped");
+        Rejected(()=>Client.Classify([new(new(302,2),1,false,false,false)]).Check(),"unrelated CLI blocks quit");
+        Rejected(()=>Client.Classify([new(main,1,true,false,true)]),"custom desktop not selected");
+        Rejected(()=>Client.Classify([new(main,1,true,false,false),new(new(332,5),1,true,false,false)]),"multiple instances blocked");
+        var dir=Directory.CreateDirectory(Path.Combine(path,"transition")).FullName;
+        var file=Path.Combine(dir,"auth.json");
+        var a=Fixture("one","lab");var b=Fixture("two","studio");
+        File.WriteAllBytes(file,a);
+        var store=new Cabinet(dir);
+        var target=store.Put(b);
+        string log="";
+        RunningClient state=plan;
+        var flow=new Transition(()=>state,h=>{log+="H";state=state with{Helper=null};},
+            p=>{log+="Q";state=state with{App=null};},()=>log+="R",()=>state.App!=null);
+        var message=flow.Run(store,target,file,a,plan,_=>{});
+        Test(log=="HQR" && File.ReadAllBytes(file).SequenceEqual(b) && message.Contains("重新打开"),"helper exit, desktop quit, swap, reopen");
+        var original=store.Items.Single(x=>x.User==LocalId.From(a));
+        log="";state=plan;
+        using(var held=File.Open(Path.Combine(dir,"auth.lock"),FileMode.Open,FileAccess.ReadWrite,FileShare.None))
+            Rejected(()=>flow.Run(store,original,file,b,plan,_=>{}),"lock after quit");
+        Test(log=="HQR" && File.ReadAllBytes(file).SequenceEqual(b),"reopen previous login after lock failure");
+        state=plan;log="";
+        Rejected(()=>flow.Run(store,original,file,a,plan,_=>{}),"stale login rejected before quit");
+        Test(log=="","stale login does not close anything");
+        var refused=new Transition(()=>plan,_=>{},_=>log+="Q",()=>log+="R",()=>false);
+        Rejected(()=>refused.Run(store,original,file,b,plan,_=>{}),"busy helper blocks operation");
+        Test(log=="" && File.ReadAllBytes(file).SequenceEqual(b),"helper refused before quit");
+        var launchFail=new Transition(()=>plan with{Helper=null},_=>{},_=>{},()=>throw new IOException(),()=>false);
+        message=launchFail.Run(store,original,file,b,plan with{Helper=null},_=>{});
+        Test(message.Contains("勿重复切换") && File.ReadAllBytes(file).SequenceEqual(a),"restart failure does not replay login change");
+
+        var start=new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory,"Mistline.Tests.exe"),"--mock-window"){UseShellExecute=false};
+        using var child=Process.Start(start)!;
+        try {
+            var elapsed=Stopwatch.StartNew();
+            while(Client.Locate(child.Id)==null && elapsed.Elapsed.TotalSeconds<8)Thread.Sleep(120);
+            var doc=Client.Locate(child.Id);
+            Test(doc!=null && doc.Value.Window.Current.Name=="Sample workspace","select work window despite overlay");
+            Client.ExitAction(child.Id).Invoke();
+            Test(child.WaitForExit(4500) && child.ExitCode==0,"quit fixture via UI Automation");
+        } finally {if(!child.HasExited)child.Kill();}
+    }
+
     [STAThread]
     static void Main(string[] args) {
+        if(args.SequenceEqual(new[]{"--mock-window"})){MockClient();return;}
+        if(args.SequenceEqual(new[]{"--inspect-desktop"})){
+            var snapshot=Task.Run(Client.Inspect).GetAwaiter().GetResult();
+            Console.WriteLine($"Desktop={snapshot.App?.Id} helper={snapshot.Helper?.Id} other={snapshot.Outside.Length}");
+            if(snapshot.App is Instance instance) {
+                var doc=Client.Locate(instance.Id);
+                Console.WriteLine($"Selected={doc?.Window.Current.NativeWindowHandle} FileExpandable={doc?.Menu.TryGetCurrentPattern(ExpandCollapsePattern.Pattern,out _)}");
+            }
+            return;
+        }
         var folder=Directory.CreateTempSubdirectory("MistlineChecks-").FullName;
         try {
             Names(folder);
             Storage(folder);
+            DesktopFlow(folder);
             if(args.Contains("--probe"))Probe(Path.Combine(folder,"blank")).GetAwaiter().GetResult();
             Ui(args.FirstOrDefault(a=>a.EndsWith(".png")));
         }finally{Directory.Delete(folder,true);}

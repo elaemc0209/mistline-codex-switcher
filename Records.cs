@@ -163,7 +163,7 @@ internal sealed class Cabinet(string folder) {
     }
 
     public void Activate(Profile target,string file,byte[] expected,Func<bool> occupied,Action? verify=null) {
-        if(occupied()) throw new Notice("请先退出 Codex 桌面端、CLI 和旧切换器，再重新确认。");
+        if(occupied()) throw new Notice("仍有相关进程占用登录，请等待退出后重试。");
         if(!Items.Contains(target)||LocalId.From(target.Login)!=target.User) throw new Notice("目标登录与账号不匹配");
         var old=LocalId.From(expected);
         if(old.Key==target.User.Key) throw new Notice("已经在使用这个账号");
@@ -201,15 +201,5 @@ internal static class Desktop {
         if((File.GetAttributes(Active)&FileAttributes.ReparsePoint)!=0 || (File.GetAttributes(Home)&FileAttributes.ReparsePoint)!=0)
             throw new Notice("登录目录或文件为链接，已停止。");
         return File.ReadAllBytes(Active);
-    }
-    public static bool Busy() {
-        foreach(var name in new[]{"codex","CodexSwitch","ChatGPT"}) {
-            foreach(var proc in Process.GetProcessesByName(name)) using(proc) {
-                if(name!="ChatGPT") return true;
-                try {if(proc.MainModule?.FileName.Contains("OpenAI.Codex_",StringComparison.OrdinalIgnoreCase)!=false) return true;}
-                catch {return true;}
-            }
-        }
-        return false;
     }
 }
