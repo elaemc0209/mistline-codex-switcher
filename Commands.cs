@@ -169,13 +169,14 @@ public partial class Desk {
         finally{working=false;Draw();}
     }
 
-    internal async void Switch(Profile p) {
+    internal async void Switch(Profile p) => await ReviewSwitch(p);
+    async Task<bool> ReviewSwitch(Profile p) {
         if(refreshing) {
             pending?.Cancel();
             Tell("正在停止额度查询…");
             await refreshDone!.Task;
         }
-        if(working || !Page.IsEnabled)return;
+        if(working || !Page.IsEnabled)return false;
         try {
             var bytes=demo?Array.Empty<byte>():Desktop.Current();
             var source=demo?null:LocalId.From(bytes);
@@ -201,7 +202,8 @@ public partial class Desk {
                 if(demo){current=p.User.Key;Commit("已模拟切换");return;}
                 ApplySwitch(p,bytes,plan);
             });
-        } catch(Exception e){Error(e);}
+            return true;
+        } catch(Exception e){Error(e);return false;}
     }
 
     bool refreshing;

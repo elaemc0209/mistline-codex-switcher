@@ -24,6 +24,28 @@ dotnet run --project Mistline.csproj -c Release -- --demo
 
 正式使用前请阅读 [登录数据与恢复](SECURITY.md)。请只管理本人获准使用的账号。工具不代管密码，不自动切号，与 OpenAI 无隶属关系。
 
+## 本机 Codex 接口（本地版 0.1.5）
+
+先运行本机的山岚正式窗口，收至托盘也可以。网页上的 0.1.1 安装包没有此接口。PowerShell 调用示例
+
+```powershell
+$mistline = '.\out\Mistline.exe'
+$quota = & $mistline --quota | ConvertFrom-Json
+if (!$quota.ok) { throw $quota.error }
+$quota.accounts | Select-Object id,current,state,readAt,fiveHour,weekly
+```
+
+命令通过同一 Windows 用户和会话的本机命名管道读取山岚最近一次查询结果。不会主动刷新、打开窗口或把登录资料交给调用方。需要即时更新时在山岚按 F5，刷新结束后再读取。输出为单行 JSON，时间均为 Unix 秒。
+
+- `asOf` 是取快照的时间，`refreshing` 表示查询进行中，`readAt` 是该账号最近成功读取的时间。只有 `currentKnown` 为真时才能从 `current` 判断当前本机登录。切换后仍需在客户端确认在线身份。
+- `id` 是本机账号和工作区组合指纹的前 16 位。结果不含姓名、邮箱、备注、凭据或会话内容。指纹可关联多次查询，请勿公开。
+- `fiveHour` 和 `weekly` 分别含 `leftPercent` 和 `resetsAt`。有效的 0 表示该窗口用尽。缺失、过期或不可用的窗口为 null。不能据此推断账号所有模型是否可用。
+- `recent` 表示两个窗口均有近 6 分钟内的读数。`incomplete` 表示至少一个窗口缺失或已到重置时间。`unknown` 表示没有记录，`stale` 表示超过 6 分钟或本机时间异常，`failed` 表示当前实例上次查询失败。重开后无法恢复失败标记，请核对读数时间。
+
+需要核对指定账号时，将对应的 16 位编号传给 `& $mistline --review-switch $id | ConvertFrom-Json`。仅在山岚空闲、账号列表可用时打开既有确认窗口。`confirmation_required` 仅代表已展示，按 Esc 取消。切换并重启会中断运行中的任务，请先保存工作并等任务结束。没有自动提交、切后重放或按额度轮换功能。
+
+退出码 0 表示查询成功或已展示确认页，2 表示参数错误，3 表示请求被拒绝（如 busy、already_current、unknown_or_ambiguous、preflight_failed），4 表示无法连接或未收到完整响应。超时时先检查窗口，避免重复操作。演示模式不提供接口。
+
 ## 运行
 
 使用 MSI 安装后可从开始菜单启动。按下方[构建说明](#从源码构建)自行编译的版本可运行 `out\Mistline.exe`，需要 .NET 8 Desktop Runtime。工具不注册开机启动，不修改 Codex 的菜单。关闭窗口退出程序，点「收至托盘」后可单击托盘图标调回窗口。

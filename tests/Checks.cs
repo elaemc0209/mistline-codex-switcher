@@ -94,6 +94,33 @@ internal static class Checks {
         Test(Profile.Select(store.Items,"",2,false,one.User.Key).First()==one,"current pinned");
         Test(!Bridge.Allowed("https://auth.openai.com.example.org/")&&!Bridge.Allowed("file:///test")&&Bridge.Allowed("https://auth.openai.com/oauth/authorize"),"login URL validation");
     }
+    static void InterfaceChecks(string root) {
+        var store=new Cabinet(Path.Combine(root,"interface"));
+        var a=store.Put(Fixture("alice","office",name:"SecretName"));
+        var b=store.Put(Fixture("bob","office"));
+        var now=DateTimeOffset.UtcNow;
+        long reset=now.ToUnixTimeSeconds()+600;
+        var live=new Limits(new(0,reset),new(23,reset),now);
+        a.Usage=live;b.Label="PrivateLabel";
+        string Read()=>LocalInterface.Snapshot(store.Items,a.User.Key,now,false);
+        JsonElement First()=>JsonSerializer.Deserialize<JsonElement>(Read()).GetProperty("accounts")[0];
+        string raw=Read();
+        Test(!new[]{"@","SecretName","PrivateLabel","fixture","access_token",a.User.Key,"demo"}.Any(raw.Contains),"only redacted quota fields");
+        Test(First().GetProperty("current").GetBoolean() && First().GetProperty("fiveHour").GetProperty("leftPercent").GetInt32()==0,"zero is a real reading");
+        Test(JsonSerializer.Deserialize<JsonElement>(raw).GetProperty("accounts")[1].GetProperty("state").GetString()=="unknown","unknown is distinct from zero");
+        Test(LocalInterface.Valid(LocalInterface.Id(a)) && LocalInterface.Id(a)!=LocalInterface.Id(b) &&
+            !LocalInterface.Valid("wrong") && !LocalInterface.Valid("123456789012345!"),"bounded identifiers");
+        a.Problem="private error";
+        Test(!Read().Contains("private error") && First().GetProperty("weekly").ValueKind==JsonValueKind.Null,"failed query suppresses last successful reading");
+        a.Problem="";
+        foreach(var delta in new[]{-361,1}) {
+            a.Usage=live with{At=now.AddSeconds(delta)};
+            Test(First().GetProperty("state").GetString()=="stale" && First().GetProperty("fiveHour").ValueKind==JsonValueKind.Null,"stale or future clock");
+        }
+        a.Usage=live with{Short=new(99,reset-600)};
+        Test(First().GetProperty("fiveHour").ValueKind==JsonValueKind.Null && First().GetProperty("weekly").GetProperty("leftPercent").GetInt32()==23,"reset boundary preserves other window");
+        Rejected(()=>Limits.Parse(JsonSerializer.SerializeToElement(new{rateLimits=new{primary=new{windowDurationMins=300,usedPercent=101,resetsAt=reset}}})),"invalid usage cannot become exhausted");
+    }
     static void TokenChecks(string root) {
         var day=new DateOnly(2026,12,20);
         var stats=TokenStats.Parse(JsonSerializer.SerializeToElement(new{stats=new{
@@ -344,6 +371,7 @@ internal static class Checks {
         try {
             Names(folder);
             Storage(folder);
+            InterfaceChecks(folder);
             Proxies(folder);
             TokenChecks(folder);
             DesktopFlow(folder);

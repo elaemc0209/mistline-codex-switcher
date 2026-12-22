@@ -50,7 +50,8 @@ internal record Limits(WindowLimit? Short, WindowLimit? Week, DateTimeOffset At)
                !item.TryGetProperty("usedPercent",out var u) || u.ValueKind!=JsonValueKind.Number) continue;
             var until=t.GetInt64();
             if(until<0 || until>253402300799) continue;
-            var value=new WindowLimit(100-Math.Clamp(u.GetInt32(),0,100),until);
+            if(!u.TryGetInt32(out int used) || used<0 || used>100)continue;
+            var value=new WindowLimit(100-used,until);
             if(w.GetInt32()==300) a=value;
             if(w.GetInt32()==10080) b=value;
         }
